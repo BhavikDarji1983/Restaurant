@@ -55,10 +55,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 forbiddenEx.Message,
                 "forbidden",
                 null),
-            UnauthorizedAccessException => (
+            UnauthorizedAccessException unauthorizedEx => (
                 StatusCodes.Status401Unauthorized,
                 "Unauthorized",
-                "Authentication is required.",
+                string.IsNullOrWhiteSpace(unauthorizedEx.Message)
+                    ? "Authentication is required."
+                    : unauthorizedEx.Message,
                 "unauthorized",
                 null),
             _ => (

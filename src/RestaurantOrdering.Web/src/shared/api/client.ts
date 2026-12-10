@@ -1,7 +1,9 @@
 import { ApiError, type ProblemDetails } from '../types/api';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') || 'http://localhost:5000';
+const RAW_API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') || '';
+const USE_VITE_PROXY = import.meta.env.DEV && import.meta.env.VITE_USE_PROXY !== 'false';
+const API_BASE_URL = USE_VITE_PROXY ? '' : RAW_API_BASE_URL || 'http://localhost:5000';
 
 interface AuthHandlers {
   getAccessToken: () => string | null;
@@ -54,10 +56,11 @@ async function performFetch(
       headers,
     });
   } catch (networkError) {
+    const targetLabel = API_BASE_URL || 'same-origin Vite proxy';
     throw new ApiError(
       networkError instanceof Error
-        ? `Network request failed: ${networkError.message}`
-        : 'Network request failed. Check API connectivity.',
+        ? `Cannot reach API (${targetLabel}): ${networkError.message}. Verify the backend server is running.`
+        : `Cannot reach API (${targetLabel}). Verify the backend server is running.`,
       0,
       'network_error',
       correlationId,

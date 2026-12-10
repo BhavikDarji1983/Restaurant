@@ -110,11 +110,13 @@ public sealed class AuthAndTenantIsolationTests : IClassFixture<ApiWebApplicatio
 
         using var client = _factory.CreateClient();
 
-        // Invalid password returns 401
+        // Invalid password returns 401 with actionable message
         using var badLogin = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
             new LoginRequest(OwnerAEmail, "WrongPassword999"));
         Assert.Equal(HttpStatusCode.Unauthorized, badLogin.StatusCode);
+        var badLoginBody = await badLogin.Content.ReadAsStringAsync();
+        Assert.Contains("Invalid credentials.", badLoginBody);
 
         // Valid login succeeds
         var loginAuth = await LoginAsync(client, OwnerAEmail, TestPassword);

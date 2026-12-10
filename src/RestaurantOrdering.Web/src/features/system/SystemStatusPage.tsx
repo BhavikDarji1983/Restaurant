@@ -35,7 +35,7 @@ export function SystemStatusPage() {
               Platform Foundation Status
             </h1>
             <p style={{ margin: '0.25rem 0 0', color: 'var(--color-text-muted)' }}>
-              API Base URL: <code>{getApiBaseUrl()}</code>
+              API Base URL: <code>{getApiBaseUrl() || 'Same-origin Vite proxy (/api)'}</code>
             </p>
           </div>
           <button

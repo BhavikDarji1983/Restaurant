@@ -26,7 +26,12 @@ const registerSchema = z.object({
     .regex(/^[A-Za-z]{3}$/, 'Enter a 3-letter currency code (e.g. INR, USD).'),
   ownerFullName: z.string().trim().min(2, 'Your full name is required.'),
   ownerEmail: z.string().trim().email('Enter a valid email address.'),
-  ownerPassword: z.string().min(8, 'Password must be at least 8 characters.'),
+  ownerPassword: z
+    .string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[A-Z]/, 'Password must include at least one uppercase letter.')
+    .regex(/[a-z]/, 'Password must include at least one lowercase letter.')
+    .regex(/[0-9]/, 'Password must include at least one digit.'),
 });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
@@ -71,9 +76,16 @@ export function RegisterPage() {
       applyAuthSession(response);
       navigate('/dashboard', { replace: true });
     } catch (error) {
-      setServerError(
-        error instanceof ApiError ? error.message : 'Registration failed. Please check inputs.',
-      );
+      if (error instanceof ApiError) {
+        const fieldMessages = error.fieldErrors
+          ? Object.values(error.fieldErrors).flat().filter(Boolean)
+          : [];
+        setServerError(
+          fieldMessages.length > 0 ? `${error.message} ${fieldMessages.join(' ')}` : error.message,
+        );
+      } else {
+        setServerError('Registration failed. Please check inputs.');
+      }
     }
   };
 
