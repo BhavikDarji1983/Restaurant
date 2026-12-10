@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -25,8 +25,9 @@ import {
 
 export default function ScanTableQrScreen() {
   const router = useRouter();
+  const { token: deepLinkToken } = useLocalSearchParams<{ token?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
-  const [manualToken, setManualToken] = useState('');
+  const [manualToken, setManualToken] = useState(deepLinkToken ?? '');
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<GuestSessionInfoDto | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -105,6 +106,13 @@ export default function ScanTableQrScreen() {
       setIsBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (deepLinkToken) {
+      void resolveToken(deepLinkToken);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkToken]);
 
   const handleBarcodeScanned = (result: BarcodeScanningResult) => {
     if (!scannerPaused && result.data) {

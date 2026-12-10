@@ -6,12 +6,14 @@ using RestaurantOrdering.Application.Common.Interfaces;
 using RestaurantOrdering.Application.Features.Auth;
 using RestaurantOrdering.Application.Features.Menu;
 using RestaurantOrdering.Application.Features.Onboarding;
+using RestaurantOrdering.Application.Features.PublicOrdering;
 using RestaurantOrdering.Application.Features.PublicSessions;
 using RestaurantOrdering.Application.Features.Restaurants;
 using RestaurantOrdering.Application.Features.Tables;
 using RestaurantOrdering.Application.Features.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
 using RestaurantOrdering.Infrastructure.Menu;
+using RestaurantOrdering.Infrastructure.Ordering;
 using RestaurantOrdering.Infrastructure.Persistence;
 using RestaurantOrdering.Infrastructure.Storage;
 using RestaurantOrdering.Infrastructure.Tables;
@@ -69,10 +71,12 @@ public static class DependencyInjection
         services.AddScoped<IOnboardingService, OnboardingService>();
         services.AddScoped<IRestaurantManagementService, RestaurantManagementService>();
         services.AddScoped<ITableQrService, TableQrService>();
+        services.AddScoped<IGuestSessionResolver, GuestSessionResolver>();
         services.AddScoped<IPublicQrSessionService, PublicQrSessionService>();
         services.AddScoped<IMenuManagementService, MenuManagementService>();
         services.AddScoped<IBranchMenuAvailabilityService, BranchMenuAvailabilityService>();
         services.AddScoped<IPublicMenuService, PublicMenuService>();
+        services.AddScoped<ICartValidationService, CartValidationService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>(

@@ -29,6 +29,8 @@ export default function RootLayout() {
             <Stack.Screen name="index" options={{ title: 'RestaurantOrdering' }} />
             <Stack.Screen name="scan" options={{ title: 'Scan Table QR' }} />
             <Stack.Screen name="menu" options={{ title: 'Table Menu' }} />
+            <Stack.Screen name="customize" options={{ title: 'Customize Item' }} />
+            <Stack.Screen name="cart" options={{ title: 'Your Cart' }} />
             <Stack.Screen name="login" options={{ title: 'Staff Sign In' }} />
           </Stack>
         </AuthProvider>

@@ -9,15 +9,18 @@ namespace RestaurantOrdering.Infrastructure.Tables;
 public sealed class PublicQrSessionService : IPublicQrSessionService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IGuestSessionResolver _sessionResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<PublicQrSessionService> _logger;
 
     public PublicQrSessionService(
         AppDbContext dbContext,
+        IGuestSessionResolver sessionResolver,
         TimeProvider timeProvider,
         ILogger<PublicQrSessionService> logger)
     {
         _dbContext = dbContext;
+        _sessionResolver = sessionResolver;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -130,60 +133,21 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
         string rawSessionToken,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(rawSessionToken))
-        {
-            throw new UnauthorizedAccessException("Guest session token is required.");
-        }
-
-        var sessionHash = OpaqueTokenGenerator.ComputeSha256Hex(rawSessionToken.Trim());
-        var utcNow = _timeProvider.GetUtcNow();
-
-        var data = await (
-            from session in _dbContext.CustomerSessions
-            join qr in _dbContext.QrCodeTokens.AsNoTracking() on session.QrCodeTokenId equals qr.Id
-            join table in _dbContext.RestaurantTables.AsNoTracking() on session.RestaurantTableId equals table.Id
-            join branch in _dbContext.RestaurantBranches.AsNoTracking() on session.RestaurantBranchId equals branch.Id
-            join restaurant in _dbContext.Restaurants.AsNoTracking() on session.RestaurantId equals restaurant.Id
-            join tenant in _dbContext.Tenants.AsNoTracking() on session.TenantId equals tenant.Id
-            join settings in _dbContext.RestaurantSettings.AsNoTracking() on restaurant.Id equals settings.RestaurantId into settingsJoin
-            from settings in settingsJoin.DefaultIfEmpty()
-            where session.SessionTokenHash == sessionHash
-            select new
-            {
-                Session = session,
-                Qr = qr,
-                Table = table,
-                Branch = branch,
-                Restaurant = restaurant,
-                Tenant = tenant,
-                Settings = settings
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (data is null ||
-            !data.Session.IsActive(utcNow) ||
-            !data.Qr.IsActive(utcNow) ||
-            !data.Table.IsActive ||
-            !data.Branch.IsActive ||
-            !data.Restaurant.IsActive ||
-            !data.Tenant.IsActive)
-        {
-            throw new UnauthorizedAccessException("Guest session is invalid, expired, or no longer active.");
-        }
-
-        data.Session.Touch(utcNow);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        var context = await _sessionResolver.ResolveActiveSessionAsync(
+            rawSessionToken,
+            touchSession: true,
+            cancellationToken);
 
         return new GuestSessionInfoDto(
-            data.Session.Id,
-            data.Session.ExpiresAtUtc,
-            data.Session.LastActivityAtUtc,
-            data.Restaurant.Name,
-            data.Branch.Name,
-            data.Table.TableNumber,
-            data.Settings?.CurrencyCode ?? "INR",
-            data.Settings?.TaxRatePercent ?? 0m,
-            data.Settings?.ServiceChargePercent ?? 0m);
+            context.Session.Id,
+            context.Session.ExpiresAtUtc,
+            context.Session.LastActivityAtUtc,
+            context.Restaurant.Name,
+            context.Branch.Name,
+            context.Table.TableNumber,
+            context.Settings?.CurrencyCode ?? "INR",
+            context.Settings?.TaxRatePercent ?? 0m,
+            context.Settings?.ServiceChargePercent ?? 0m);
     }
 
     public async Task CloseSessionAsync(string rawSessionToken, CancellationToken cancellationToken)

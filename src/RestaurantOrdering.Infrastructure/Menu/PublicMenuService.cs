@@ -8,12 +8,12 @@ namespace RestaurantOrdering.Infrastructure.Menu;
 public sealed class PublicMenuService : IPublicMenuService
 {
     private readonly AppDbContext _dbContext;
-    private readonly TimeProvider _timeProvider;
+    private readonly IGuestSessionResolver _sessionResolver;
 
-    public PublicMenuService(AppDbContext dbContext, TimeProvider timeProvider)
+    public PublicMenuService(AppDbContext dbContext, IGuestSessionResolver sessionResolver)
     {
         _dbContext = dbContext;
-        _timeProvider = timeProvider;
+        _sessionResolver = sessionResolver;
     }
 
     public async Task<PublicMenuResponseDto> GetPublicMenuAsync(
@@ -25,46 +25,10 @@ public sealed class PublicMenuService : IPublicMenuService
         bool? glutenFreeOnly,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(rawSessionToken))
-        {
-            throw new UnauthorizedAccessException("Guest session token is required.");
-        }
-
-        var sessionHash = OpaqueTokenGenerator.ComputeSha256Hex(rawSessionToken.Trim());
-        var utcNow = _timeProvider.GetUtcNow();
-
-        var sessionContext = await (
-            from session in _dbContext.CustomerSessions.AsNoTracking()
-            join qr in _dbContext.QrCodeTokens.AsNoTracking() on session.QrCodeTokenId equals qr.Id
-            join table in _dbContext.RestaurantTables.AsNoTracking() on session.RestaurantTableId equals table.Id
-            join branch in _dbContext.RestaurantBranches.AsNoTracking() on session.RestaurantBranchId equals branch.Id
-            join restaurant in _dbContext.Restaurants.AsNoTracking() on session.RestaurantId equals restaurant.Id
-            join tenant in _dbContext.Tenants.AsNoTracking() on session.TenantId equals tenant.Id
-            join settings in _dbContext.RestaurantSettings.AsNoTracking() on restaurant.Id equals settings.RestaurantId into settingsJoin
-            from settings in settingsJoin.DefaultIfEmpty()
-            where session.SessionTokenHash == sessionHash
-            select new
-            {
-                Session = session,
-                Qr = qr,
-                Table = table,
-                Branch = branch,
-                Restaurant = restaurant,
-                Tenant = tenant,
-                Settings = settings
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (sessionContext is null ||
-            !sessionContext.Session.IsActive(utcNow) ||
-            !sessionContext.Qr.IsActive(utcNow) ||
-            !sessionContext.Table.IsActive ||
-            !sessionContext.Branch.IsActive ||
-            !sessionContext.Restaurant.IsActive ||
-            !sessionContext.Tenant.IsActive)
-        {
-            throw new UnauthorizedAccessException("Guest session is invalid, expired, or no longer active.");
-        }
+        var sessionContext = await _sessionResolver.ResolveActiveSessionAsync(
+            rawSessionToken,
+            touchSession: false,
+            cancellationToken);
 
         var tenantId = sessionContext.Tenant.Id;
         var restaurantId = sessionContext.Restaurant.Id;

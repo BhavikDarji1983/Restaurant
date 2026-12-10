@@ -8,6 +8,7 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { BranchAvailabilityPage } from './features/menu/BranchAvailabilityPage';
 import { MenuManagementPage } from './features/menu/MenuManagementPage';
+import { CartProvider } from './features/ordering/CartContext';
 import { ScanQrPage } from './features/ordering/ScanQrPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
@@ -122,9 +123,11 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
-          <AppShell />
-        </BrowserRouter>
+        <CartProvider>
+          <BrowserRouter>
+            <AppShell />
+          </BrowserRouter>
+        </CartProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

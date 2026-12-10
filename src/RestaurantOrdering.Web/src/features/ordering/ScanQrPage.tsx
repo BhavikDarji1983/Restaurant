@@ -5,9 +5,13 @@ import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import type {
   GuestSessionInfoDto,
+  PublicMenuItemDto,
   PublicMenuResponseDto,
   QrResolveResponseDto,
+  ValidatedCartResponseDto,
 } from '../../shared/types/api';
+import { useCart } from './CartContext';
+import { ItemCustomizationModal } from './ItemCustomizationModal';
 
 const GUEST_SESSION_KEY = 'ro_guest_session_token';
 
@@ -40,7 +44,14 @@ export function ScanQrPage() {
   const [isResolving, setIsResolving] = useState(false);
 
   const [menuSearch, setMenuSearch] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [vegOnly, setVegOnly] = useState(false);
+  const [veganOnly, setVeganOnly] = useState(false);
+  const [gfOnly, setGfOnly] = useState(false);
+  const [customizingItem, setCustomizingItem] = useState<PublicMenuItemDto | null>(null);
+
+  const { items: cartItems, totalQuantity, addItem, updateQuantity, removeItem, clearCart } =
+    useCart();
 
   useEffect(() => {
     if (!urlToken) {
@@ -93,11 +104,23 @@ export function ScanQrPage() {
   });
 
   const publicMenuQuery = useQuery({
-    queryKey: ['public', 'menu', sessionToken, menuSearch, vegOnly],
+    queryKey: [
+      'public',
+      'menu',
+      sessionToken,
+      menuSearch,
+      selectedCategoryId,
+      vegOnly,
+      veganOnly,
+      gfOnly,
+    ],
     queryFn: () => {
       const params = new URLSearchParams();
       if (menuSearch.trim()) params.set('search', menuSearch.trim());
+      if (selectedCategoryId) params.set('categoryId', selectedCategoryId);
       if (vegOnly) params.set('vegetarianOnly', 'true');
+      if (veganOnly) params.set('veganOnly', 'true');
+      if (gfOnly) params.set('glutenFreeOnly', 'true');
       const query = params.toString();
       return apiFetch<PublicMenuResponseDto>(`/api/v1/public/menu${query ? `?${query}` : ''}`, {
         skipAuth: true,
@@ -105,6 +128,26 @@ export function ScanQrPage() {
       });
     },
     enabled: Boolean(sessionToken && currentSessionQuery.data),
+  });
+
+  const cartValidationQuery = useQuery({
+    queryKey: ['public', 'cart', 'validate', sessionToken, cartItems],
+    queryFn: () =>
+      apiFetch<ValidatedCartResponseDto>('/api/v1/public/cart/validate', {
+        method: 'POST',
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': sessionToken! },
+        body: JSON.stringify({
+          items: cartItems.map((line) => ({
+            menuItemId: line.menuItemId,
+            variantId: line.variantId,
+            modifierIds: line.modifierIds,
+            quantity: line.quantity,
+            specialInstructions: line.specialInstructions ?? null,
+          })),
+        }),
+      }),
+    enabled: Boolean(sessionToken && currentSessionQuery.data && cartItems.length > 0),
   });
 
   const handleManualResolve = async (e: React.FormEvent) => {
@@ -145,15 +188,16 @@ export function ScanQrPage() {
         // Clear local state regardless.
       }
     }
+    clearCart();
     saveGuestToken(null);
     setSessionToken(null);
   };
 
   return (
-    <section aria-labelledby="scan-qr-heading" style={{ maxWidth: 820, margin: '1rem auto' }}>
+    <section aria-labelledby="scan-qr-heading" style={{ maxWidth: 920, margin: '1rem auto' }}>
       <div className="card">
         <h1 id="scan-qr-heading" style={{ marginTop: 0, fontSize: '1.35rem' }}>
-          Table QR Check-In & Menu
+          Table QR Check-In & Ordering
         </h1>
         <form onSubmit={(e) => void handleManualResolve(e)} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input
@@ -170,7 +214,6 @@ export function ScanQrPage() {
       </div>
 
       {isResolving ? <LoadingState title="Validating table QR code..." /> : null}
-
       {resolveError ? <ErrorState title="QR Code Rejected" description={resolveError} /> : null}
 
       {sessionToken && currentSessionQuery.isLoading ? (
@@ -185,12 +228,10 @@ export function ScanQrPage() {
         <>
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <div>
-                <span className="badge badge-success">
-                  {currentSessionQuery.data.restaurantName} — {currentSessionQuery.data.branchName} — Table{' '}
-                  {currentSessionQuery.data.tableNumber}
-                </span>
-              </div>
+              <span className="badge badge-success">
+                {currentSessionQuery.data.restaurantName} — {currentSessionQuery.data.branchName} — Table{' '}
+                {currentSessionQuery.data.tableNumber}
+              </span>
               <button
                 type="button"
                 className="btn"
@@ -211,13 +252,32 @@ export function ScanQrPage() {
                 onChange={(e) => setMenuSearch(e.target.value)}
                 style={{ flex: 1, minWidth: 180, padding: '0.5rem', borderRadius: 6, border: '1px solid var(--color-border)' }}
               />
+              {publicMenuQuery.data ? (
+                <select
+                  aria-label="Filter category"
+                  value={selectedCategoryId}
+                  onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  style={{ padding: '0.5rem', borderRadius: 6, border: '1px solid var(--color-border)' }}
+                >
+                  <option value="">All Categories</option>
+                  {publicMenuQuery.data.categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
               <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <input
-                  type="checkbox"
-                  checked={vegOnly}
-                  onChange={(e) => setVegOnly(e.target.checked)}
-                />
-                Vegetarian Only
+                <input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} />
+                Veg
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input type="checkbox" checked={veganOnly} onChange={(e) => setVeganOnly(e.target.checked)} />
+                Vegan
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <input type="checkbox" checked={gfOnly} onChange={(e) => setGfOnly(e.target.checked)} />
+                GF
               </label>
             </div>
 
@@ -269,6 +329,15 @@ export function ScanQrPage() {
                             Allergens: {item.allergenInfo}
                           </div>
                         ) : null}
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={!item.isAvailable}
+                          style={{ marginTop: 10, width: '100%' }}
+                          onClick={() => setCustomizingItem(item)}
+                        >
+                          {item.isAvailable ? 'Customize & Add' : 'Unavailable'}
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -276,6 +345,147 @@ export function ScanQrPage() {
               ))
             )}
           </div>
+
+          <div className="card" aria-labelledby="cart-summary-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h2 id="cart-summary-heading" style={{ margin: 0, fontSize: '1.15rem' }}>
+                Your Cart ({totalQuantity})
+              </h2>
+              {cartItems.length > 0 ? (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ background: '#52525b', padding: '0.35rem 0.75rem' }}
+                  onClick={clearCart}
+                >
+                  Clear Cart
+                </button>
+              ) : null}
+            </div>
+
+            {cartItems.length === 0 ? (
+              <p style={{ color: 'var(--color-text-muted)', marginBottom: 0 }}>
+                Select items from the menu above to calculate server-confirmed totals.
+              </p>
+            ) : (
+              <>
+                <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+                  {cartItems.map((line) => (
+                    <div
+                      key={line.lineKey}
+                      className="meta-item"
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{line.displayName}</div>
+                        {line.specialInstructions ? (
+                          <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                            Note: {line.specialInstructions}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '0.25rem 0.6rem' }}
+                          onClick={() => updateQuantity(line.lineKey, line.quantity - 1)}
+                        >
+                          -
+                        </button>
+                        <span>{line.quantity}</span>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '0.25rem 0.6rem' }}
+                          onClick={() => updateQuantity(line.lineKey, line.quantity + 1)}
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '0.25rem 0.6rem', background: '#991b1b' }}
+                          onClick={() => removeItem(line.lineKey)}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {cartValidationQuery.isLoading ? (
+                  <LoadingState title="Calculating server totals..." />
+                ) : cartValidationQuery.isError ? (
+                  <ErrorState
+                    title="Unable to validate cart"
+                    description={cartValidationQuery.error.message}
+                    onRetry={() => void cartValidationQuery.refetch()}
+                  />
+                ) : cartValidationQuery.data ? (
+                  <div className="meta-item" style={{ marginTop: 12 }}>
+                    {cartValidationQuery.data.issues.length > 0 ? (
+                      <div role="alert" style={{ marginBottom: 10 }}>
+                        <span className="badge badge-error">Action Required</span>
+                        {cartValidationQuery.data.issues.map((issue, idx) => (
+                          <p key={idx} style={{ color: 'var(--color-error-text)', margin: '4px 0 0' }}>
+                            {issue.message}
+                          </p>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="badge badge-success">Server Totals Verified</span>
+                    )}
+                    <div className="meta-grid">
+                      <div className="meta-item">
+                        <div className="meta-label">Subtotal</div>
+                        <div className="meta-value">
+                          {cartValidationQuery.data.currencyCode}{' '}
+                          {cartValidationQuery.data.subtotal.toFixed(2)}
+                        </div>
+                      </div>
+                      <div className="meta-item">
+                        <div className="meta-label">
+                          Service ({cartValidationQuery.data.serviceChargePercent}%)
+                        </div>
+                        <div className="meta-value">
+                          {cartValidationQuery.data.currencyCode}{' '}
+                          {cartValidationQuery.data.serviceChargeAmount.toFixed(2)}
+                        </div>
+                      </div>
+                      <div className="meta-item">
+                        <div className="meta-label">Tax ({cartValidationQuery.data.taxRatePercent}%)</div>
+                        <div className="meta-value">
+                          {cartValidationQuery.data.currencyCode}{' '}
+                          {cartValidationQuery.data.taxAmount.toFixed(2)}
+                        </div>
+                      </div>
+                      <div className="meta-item">
+                        <div className="meta-label">Total</div>
+                        <div className="meta-value">
+                          {cartValidationQuery.data.currencyCode}{' '}
+                          {cartValidationQuery.data.totalAmount.toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
+
+          {customizingItem ? (
+            <ItemCustomizationModal
+              item={customizingItem}
+              currencyCode={currentSessionQuery.data.currencyCode}
+              onClose={() => setCustomizingItem(null)}
+              onConfirm={(selection) => {
+                addItem(selection);
+                setCustomizingItem(null);
+              }}
+            />
+          ) : null}
         </>
       ) : null}
     </section>

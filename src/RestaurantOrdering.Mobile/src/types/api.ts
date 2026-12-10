@@ -156,3 +156,54 @@ export interface PublicMenuResponseDto {
   serviceChargePercent: number;
   categories: PublicMenuCategoryDto[];
 }
+
+export interface CartLineRequest {
+  menuItemId: string;
+  variantId: string | null;
+  modifierIds: string[];
+  quantity: number;
+  specialInstructions?: string | null;
+}
+
+export interface ValidatedCartModifierDto {
+  modifierId: string;
+  name: string;
+  priceDelta: number;
+}
+
+export interface ValidatedCartLineDto {
+  lineIndex: number;
+  menuItemId: string;
+  itemName: string;
+  variantId: string | null;
+  variantName: string | null;
+  unitBasePrice: number;
+  modifiersUnitDelta: number;
+  unitEffectivePrice: number;
+  quantity: number;
+  lineTotal: number;
+  isAvailable: boolean;
+  unavailableReason: string | null;
+  specialInstructions: string | null;
+  modifiers: ValidatedCartModifierDto[];
+}
+
+export interface ValidatedCartIssueDto {
+  lineIndex: number;
+  menuItemId: string;
+  code: string;
+  message: string;
+}
+
+export interface ValidatedCartResponseDto {
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+  subtotal: number;
+  serviceChargeAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  isValid: boolean;
+  lines: ValidatedCartLineDto[];
+  issues: ValidatedCartIssueDto[];
+}

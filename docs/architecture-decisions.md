@@ -58,3 +58,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   3. Serve `/api/v1/public/menu` only for active `CustomerSessions` (re-validating QR token, table, branch, restaurant, and tenant status), batching variants, modifier groups, modifiers, and branch availability in flat queries to prevent N+1 database calls.
 - **Consequences:** Cloud object storage (S3/Azure Blob/GCS) can replace `LocalFileImageStorageService` without touching controllers or application code; multi-branch restaurants share one catalog while toggling availability or prices per branch.
 - **Security/Performance Impact:** Composite indexes on `(RestaurantId, MenuCategoryId, IsActive, SortOrder)`, `(MenuItemId, IsActive, SortOrder)`, and `(RestaurantBranchId, MenuItemId)` keep admin and guest menu queries fast.
+
+## ADR-010 Phase 5 Server-Authoritative Cart Validation & Pricing (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 5 introduces guest item customization, persistent Web/Mobile carts, deep linking, and server-side cart validation.
+- **Decision:**
+  1. Never accept prices, tax, or service charge from clients; `POST /api/v1/public/cart/validate` resolves active variant/branch-override prices, modifier deltas, branch stock/availability, and modifier-group min/max bounds server-side.
+  2. Centralize monetary rounding (`MidpointRounding.AwayFromZero`, 2 decimals) in `OrderPricingCalculator` (`Subtotal`, `ServiceChargeAmount = Subtotal * ServiceChargePercent / 100`, `TaxAmount = Subtotal * TaxRatePercent / 100`, `TotalAmount = Subtotal + ServiceChargeAmount + TaxAmount`) so Phase 5 cart validation and Phase 6 order creation share identical calculation rules.
+  3. Extract `IGuestSessionResolver` so `PublicQrSessionService`, `PublicMenuService`, and `CartValidationService` share one active-chain validation path.
+  4. Use React Context + `sessionStorage` on Web and Zustand (`useCartStore`) + `SecureStore` session token + Expo Router deep links (`restaurant-ordering://scan?token=...`) on Mobile.
+- **Consequences:** Client UIs stay responsive while totals, taxes, and availability remain strictly server-authoritative.
+- **Security/Performance Impact:** Batch-loads referenced menu items, availability, variants, and modifiers in flat queries with `AsNoTracking()` (no N+1 queries) and ignores unavailable/out-of-stock items while returning structured `Issues` for UI feedback.

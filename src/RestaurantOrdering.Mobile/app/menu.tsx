@@ -13,10 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../src/api/client';
 import { loadGuestSessionToken } from '../src/auth/tokenStorage';
+import { useCartStore } from '../src/store/cartStore';
 import type { PublicMenuResponseDto } from '../src/types/api';
 
 export default function GuestMenuScreen() {
   const router = useRouter();
+  const cartItems = useCartStore((s) => s.items);
+  const cartCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [loadedStorage, setLoadedStorage] = useState(false);
   const [search, setSearch] = useState('');
@@ -141,11 +144,30 @@ export default function GuestMenuScreen() {
                   {item.allergenInfo ? (
                     <Text style={styles.allergenText}>Allergens: {item.allergenInfo}</Text>
                   ) : null}
+                  {item.isAvailable ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      style={styles.button}
+                      onPress={() => router.push({ pathname: '/customize', params: { itemId: item.id } })}
+                    >
+                      <Text style={styles.buttonText}>Customize & Add</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ))}
             </View>
           ))
         )}
+
+        {cartCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.button, { marginTop: 8 }]}
+            onPress={() => router.push('/cart')}
+          >
+            <Text style={styles.buttonText}>View Cart ({cartCount})</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
