@@ -35,6 +35,7 @@ jobs:
       - name: Run .NET unit and integration tests
         env:
           ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=restaurant_ordering_test;Username=postgres;Password=ci_test_password
+          Jwt__SigningKey: ci-only-ephemeral-signing-key-32-chars-minimum
         run: dotnet test --no-build --configuration Release --verbosity normal
 
   web:

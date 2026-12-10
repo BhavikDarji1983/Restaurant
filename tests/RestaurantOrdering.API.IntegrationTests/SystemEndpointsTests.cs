@@ -15,6 +15,16 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.UseSetting("Seed:RunOnStartup", "false");
+
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("Jwt__SigningKey")) &&
+            !HasUserSecretsFile())
+        {
+            builder.UseSetting(
+                "Jwt:SigningKey",
+                "test-only-ephemeral-signing-key-32-chars-min");
+        }
+
         if (!HasConfiguredPostgres)
         {
             builder.UseSetting(
@@ -25,11 +35,13 @@ public sealed class ApiWebApplicationFactory : WebApplicationFactory<Program>
 
     private static bool DetectConfiguredPostgres()
     {
-        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")))
-        {
-            return true;
-        }
+        return !string.IsNullOrWhiteSpace(
+                   Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")) ||
+               HasUserSecretsFile();
+    }
 
+    private static bool HasUserSecretsFile()
+    {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         if (string.IsNullOrWhiteSpace(appData))
         {
@@ -118,6 +130,7 @@ public sealed class SystemEndpointsTests : IClassFixture<ApiWebApplicationFactor
     {
         using var unreachableFactory = _factory.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Seed:RunOnStartup", "false");
             builder.UseSetting(
                 "ConnectionStrings:DefaultConnection",
                 "Host=127.0.0.1;Port=59999;Database=restaurant_ordering_unavailable;Password=secret_should_not_leak;Timeout=1;Command Timeout=1");

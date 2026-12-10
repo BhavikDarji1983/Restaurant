@@ -44,3 +44,28 @@ export interface HealthReportDto {
     durationMs: number;
   }>;
 }
+
+export interface AssignedBranchDto {
+  branchId: string;
+  restaurantId: string;
+  name: string;
+  code: string;
+}
+
+export interface CurrentUserDto {
+  userId: string;
+  email: string;
+  fullName: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  roles: string[];
+  assignedBranches: AssignedBranchDto[];
+}
+
+export interface AuthResponseDto {
+  accessToken: string;
+  accessTokenExpiresAtUtc: string;
+  refreshToken: string;
+  refreshTokenExpiresAtUtc: string;
+  user: CurrentUserDto;
+}

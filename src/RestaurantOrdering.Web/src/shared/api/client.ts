@@ -3,6 +3,17 @@ import { ApiError, type ProblemDetails } from '../types/api';
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') || 'http://localhost:5000';
 
+interface AuthHandlers {
+  getAccessToken: () => string | null;
+  refreshSession: () => Promise<string | null>;
+}
+
+let authHandlers: AuthHandlers | null = null;
+
+export function configureAuthHandlers(handlers: AuthHandlers | null): void {
+  authHandlers = handlers;
+}
+
 function generateCorrelationId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().replace(/-/g, '');
@@ -12,23 +23,30 @@ function generateCorrelationId(): string {
 
 export interface RequestOptions extends Omit<RequestInit, 'headers'> {
   headers?: Record<string, string>;
+  skipAuth?: boolean;
 }
 
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const correlationId = generateCorrelationId();
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const url = `${API_BASE_URL}${normalizedPath}`;
+async function performFetch(
+  url: string,
+  options: RequestOptions,
+  correlationId: string,
+  accessToken: string | null,
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    'X-Correlation-ID': correlationId,
+    ...options.headers,
+  };
 
-  let response: Response;
+  if (!options.skipAuth && accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
   try {
-    response = await fetch(url, {
+    return await fetch(url, {
       ...options,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-Correlation-ID': correlationId,
-        ...options.headers,
-      },
+      headers,
     });
   } catch (networkError) {
     throw new ApiError(
@@ -39,6 +57,26 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       'network_error',
       correlationId,
     );
+  }
+}
+
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const correlationId = generateCorrelationId();
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${API_BASE_URL}${normalizedPath}`;
+
+  let response = await performFetch(
+    url,
+    options,
+    correlationId,
+    authHandlers?.getAccessToken() ?? null,
+  );
+
+  if (response.status === 401 && !options.skipAuth && authHandlers) {
+    const refreshedAccessToken = await authHandlers.refreshSession();
+    if (refreshedAccessToken) {
+      response = await performFetch(url, options, correlationId, refreshedAccessToken);
+    }
   }
 
   const responseCorrelationId = response.headers.get('X-Correlation-ID') ?? correlationId;

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './features/auth/AuthContext';
+import { LoginPage } from './features/auth/LoginPage';
+import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { DashboardPage } from './features/dashboard/DashboardPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 
 const queryClient = new QueryClient({
@@ -33,35 +37,60 @@ function useOnlineStatus(): boolean {
   return isOnline;
 }
 
-export function App() {
+function AppShell() {
   const isOnline = useOnlineStatus();
+  const { isAuthenticated, user } = useAuth();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <div className="app-shell">
-          {!isOnline ? (
-            <div className="offline-banner" role="status">
-              You are offline. Live API checks and orders require connectivity.
-            </div>
-          ) : null}
-          <header className="app-header">
-            <NavLink to="/" className="app-brand">
-              RestaurantOrdering SaaS
-            </NavLink>
-            <nav className="app-nav" aria-label="Primary navigation">
-              <NavLink to="/" end>
-                System Status
-              </NavLink>
-            </nav>
-          </header>
-          <main className="app-main">
-            <Routes>
-              <Route path="/" element={<SystemStatusPage />} />
-            </Routes>
-          </main>
+    <div className="app-shell">
+      {!isOnline ? (
+        <div className="offline-banner" role="status">
+          You are offline. Live API checks and orders require connectivity.
         </div>
-      </BrowserRouter>
+      ) : null}
+      <header className="app-header">
+        <NavLink to="/" className="app-brand">
+          RestaurantOrdering SaaS
+        </NavLink>
+        <nav className="app-nav" aria-label="Primary navigation">
+          <NavLink to="/" end>
+            System Status
+          </NavLink>
+          {isAuthenticated ? (
+            <NavLink to="/dashboard">
+              Workspace ({user?.fullName ?? 'Account'})
+            </NavLink>
+          ) : (
+            <NavLink to="/login">Sign In</NavLink>
+          )}
+        </nav>
+      </header>
+      <main className="app-main">
+        <Routes>
+          <Route path="/" element={<SystemStatusPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </main>
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppShell />
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

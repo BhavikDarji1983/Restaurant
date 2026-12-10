@@ -1,0 +1,47 @@
+using RestaurantOrdering.Domain.Common;
+
+namespace RestaurantOrdering.Domain.Tenants;
+
+public sealed class RestaurantBranch : BaseEntity
+{
+    public Guid TenantId { get; private set; }
+    public Guid RestaurantId { get; private set; }
+    public string Name { get; private set; } = string.Empty;
+    public string Code { get; private set; } = string.Empty;
+    public string TimeZoneId { get; private set; } = "UTC";
+    public bool IsActive { get; private set; } = true;
+
+    private RestaurantBranch()
+    {
+    }
+
+    public RestaurantBranch(
+        Guid tenantId,
+        Guid restaurantId,
+        string name,
+        string code,
+        string timeZoneId = "UTC")
+    {
+        if (tenantId == Guid.Empty || restaurantId == Guid.Empty)
+        {
+            throw new DomainException("invalid_branch_scope", "TenantId and RestaurantId are required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new DomainException("invalid_branch_name", "Branch name is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new DomainException("invalid_branch_code", "Branch code is required.");
+        }
+
+        TenantId = tenantId;
+        RestaurantId = restaurantId;
+        Name = name.Trim();
+        Code = code.Trim().ToUpperInvariant();
+        TimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId.Trim();
+        IsActive = true;
+    }
+}

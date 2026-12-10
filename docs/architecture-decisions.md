@@ -26,3 +26,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Use **`npm`** as the JavaScript/TypeScript package manager for `src/RestaurantOrdering.Web` and `src/RestaurantOrdering.Mobile` and manage `dotnet-ef` via `.config/dotnet-tools.json`.
 - **Consequences:** Consistent error contracts, non-leaky health reporting, strict compiler checks, and reproducible tooling in CI and local setups.
 - **Security/Performance Impact:** Fails fast if DB config is missing, strips internal exception details outside Development, prevents connection-string leakage in `/health/ready`, and keeps CORS restricted to `Cors:AllowedOrigins`.
+
+## ADR-007 Phase 2 Identity, JWT Refresh Rotation & Tenant/Branch Scope (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 2 implements authentication, RBAC, and tenant/branch isolation across Web and Mobile.
+- **Decision:**
+  1. Use **ASP.NET Core Identity** (`ApplicationUser` / `ApplicationRole` with `Guid` keys mapped to `Users`, `Roles`, `UserRoles`, etc.) and **short-lived HMAC-SHA256 JWT access tokens** (15-min default, `MapInboundClaims = false`, `sub`/`role`/`tenant_id` claims) paired with **high-entropy 64-byte refresh tokens** stored **SHA-256 hashed** in `RefreshTokens`.
+  2. Enforce **transactional refresh token rotation with family reuse detection**: presenting an already-revoked refresh token revokes all active tokens in that `FamilyId` and returns `401 Unauthorized`.
+  3. Enforce **tenant and branch isolation server-side** in `TenantAccessService` (`Users.IsActive`, `Tenants.IsActive`, `actor.TenantId == routeTenantId`, and live `BranchUserAssignments` checks in PostgreSQL) rather than trusting client-supplied IDs or stale JWT branch lists.
+  4. Keep `Jwt:SigningKey` and `Seed:DevUserPassword` out of git (loaded from `dotnet user-secrets` or environment variables).
+- **Consequences:** Revoked staff branch assignments and deactivated users/tenants take effect immediately on protected endpoints; compromised refresh tokens trigger automatic family revocation.
+- **Security/Performance Impact:** Uses `AsNoTracking()` projections for user profile, branch, and staff lookups to avoid N+1 queries while adding a small indexed DB lookup for live branch-assignment verification.

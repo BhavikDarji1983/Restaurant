@@ -50,3 +50,47 @@ export interface HealthReportDto {
   totalDurationMs: number;
   checks: HealthCheckItem[];
 }
+
+export interface AssignedBranchDto {
+  branchId: string;
+  restaurantId: string;
+  name: string;
+  code: string;
+}
+
+export interface CurrentUserDto {
+  userId: string;
+  email: string;
+  fullName: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  roles: string[];
+  assignedBranches: AssignedBranchDto[];
+}
+
+export interface AuthResponseDto {
+  accessToken: string;
+  accessTokenExpiresAtUtc: string;
+  refreshToken: string;
+  refreshTokenExpiresAtUtc: string;
+  user: CurrentUserDto;
+}
+
+export interface BranchSummaryDto {
+  id: string;
+  tenantId: string;
+  restaurantId: string;
+  name: string;
+  code: string;
+  timeZoneId: string;
+  isActive: boolean;
+}
+
+export interface StaffMemberDto {
+  userId: string;
+  email: string;
+  fullName: string;
+  isActive: boolean;
+  roles: string[];
+  assignedBranchIds: string[];
+}

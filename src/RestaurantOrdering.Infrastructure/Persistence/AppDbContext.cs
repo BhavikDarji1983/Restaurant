@@ -1,11 +1,22 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrdering.Domain.Common;
+using RestaurantOrdering.Domain.Identity;
+using RestaurantOrdering.Domain.Tenants;
+using RestaurantOrdering.Infrastructure.Identity;
 
 namespace RestaurantOrdering.Infrastructure.Persistence;
 
-public sealed class AppDbContext : DbContext
+public sealed class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>
 {
     private readonly TimeProvider _timeProvider;
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Restaurant> Restaurants => Set<Restaurant>();
+    public DbSet<RestaurantBranch> RestaurantBranches => Set<RestaurantBranch>();
+    public DbSet<BranchUserAssignment> BranchUserAssignments => Set<BranchUserAssignment>();
+    public DbSet<UserRefreshToken> RefreshTokens => Set<UserRefreshToken>();
 
     public AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider? timeProvider = null)
         : base(options)
@@ -24,6 +35,14 @@ public sealed class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ApplicationRole>().ToTable("Roles");
+        modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles");
+        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims");
+        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins");
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens");
+        modelBuilder.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 
@@ -40,6 +59,24 @@ public sealed class AppDbContext : DbContext
             else if (entry.State == EntityState.Modified)
             {
                 entry.Entity.SetUpdated(utcNow);
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<ApplicationUser>())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                if (entry.Entity.Id == Guid.Empty)
+                {
+                    entry.Entity.Id = Guid.NewGuid();
+                }
+
+                entry.Entity.CreatedAtUtc = utcNow;
+                entry.Entity.UpdatedAtUtc = utcNow;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.UpdatedAtUtc = utcNow;
             }
         }
 

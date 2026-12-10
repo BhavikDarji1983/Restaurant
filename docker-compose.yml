@@ -28,6 +28,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-restaurant_ordering};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Seed__DevUserPassword: ${SEED_DEV_USER_PASSWORD:-}
       Cors__AllowedOrigins__0: ${WEB_ORIGIN:-http://localhost:5173}
       Swagger__Enabled: ${SWAGGER_ENABLED:-true}
     ports:

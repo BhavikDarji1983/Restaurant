@@ -29,5 +29,31 @@ public sealed class ConfigureSwaggerOptions : IConfigureOptions<SwaggerGenOption
                         : "Shared versioned REST API for Web Admin and Expo Mobile clients."
                 });
         }
+
+        const string schemeId = "Bearer";
+        options.AddSecurityDefinition(schemeId, new OpenApiSecurityScheme
+        {
+            Name = "Authorization",
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            In = ParameterLocation.Header,
+            Description = "Enter a valid JWT access token."
+        });
+
+        options.AddSecurityRequirement(new OpenApiSecurityRequirement
+        {
+            {
+                new OpenApiSecurityScheme
+                {
+                    Reference = new OpenApiReference
+                    {
+                        Type = ReferenceType.SecurityScheme,
+                        Id = schemeId
+                    }
+                },
+                Array.Empty<string>()
+            }
+        });
     }
 }

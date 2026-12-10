@@ -1,18 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch, getApiBaseUrl } from '../src/api/client';
+import { useAuth } from '../src/auth/AuthContext';
 import type { HealthReportDto, SystemInfoDto } from '../src/types/api';
 
 export default function FoundationStatusScreen() {
+  const router = useRouter();
+  const { user, isAuthenticated, isInitializing, logout } = useAuth();
+
   const infoQuery = useQuery({
     queryKey: ['system', 'info'],
-    queryFn: () => apiFetch<SystemInfoDto>('/api/v1/system/info'),
+    queryFn: () => apiFetch<SystemInfoDto>('/api/v1/system/info', { skipAuth: true }),
   });
 
   const healthQuery = useQuery({
     queryKey: ['system', 'health', 'ready'],
-    queryFn: () => apiFetch<HealthReportDto>('/health/ready'),
+    queryFn: () => apiFetch<HealthReportDto>('/health/ready', { skipAuth: true }),
     retry: 0,
   });
 
@@ -20,7 +25,45 @@ export default function FoundationStatusScreen() {
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
-          <Text style={styles.title}>Mobile Foundation Status</Text>
+          <Text style={styles.title}>Staff & Kitchen Session</Text>
+          {isInitializing ? (
+            <Text style={styles.muted}>Restoring secure session...</Text>
+          ) : isAuthenticated && user ? (
+            <>
+              <Text style={styles.successTitle}>Signed in: {user.fullName}</Text>
+              <Text style={styles.rowText}>Email: {user.email}</Text>
+              <Text style={styles.rowText}>Tenant: {user.tenantName ?? 'Platform'}</Text>
+              <Text style={styles.rowText}>Roles: {user.roles.join(', ')}</Text>
+              <Text style={styles.rowText}>
+                Assigned Branches:{' '}
+                {user.assignedBranches.length > 0
+                  ? user.assignedBranches.map((b) => b.name).join(', ')
+                  : 'All / None'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.secondaryButton}
+                onPress={() => void logout()}
+              >
+                <Text style={styles.secondaryButtonText}>Sign Out</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.muted}>Not signed in.</Text>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                onPress={() => router.push('/login')}
+              >
+                <Text style={styles.buttonText}>Staff Sign In</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.title}>API Foundation Status</Text>
           <Text style={styles.muted}>API Base URL: {getApiBaseUrl()}</Text>
           <Pressable
             accessibilityRole="button"
@@ -130,6 +173,23 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: '#ffffff',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  secondaryButton: {
+    marginTop: 4,
+    backgroundColor: '#f4f4f5',
+    borderWidth: 1,
+    borderColor: '#d4d4d8',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  secondaryButtonText: {
+    color: '#18181b',
     fontWeight: '600',
     fontSize: 14,
   },

@@ -1,13 +1,22 @@
+using System.Text;
 using System.Text.Json;
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using RestaurantOrdering.API.Configuration;
 using RestaurantOrdering.API.Middleware;
+using RestaurantOrdering.API.Security;
 using RestaurantOrdering.Application;
+using RestaurantOrdering.Application.Common.Interfaces;
+using RestaurantOrdering.Application.Common.Security;
+using RestaurantOrdering.Domain.Identity;
 using RestaurantOrdering.Infrastructure;
+using RestaurantOrdering.Infrastructure.Identity;
+using RestaurantOrdering.Infrastructure.Persistence;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -23,8 +32,93 @@ builder.Host.UseSerilog((context, services, configuration) =>
         .WriteTo.Console();
 });
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
+var jwtIssuer = jwtSection["Issuer"];
+var jwtAudience = jwtSection["Audience"];
+var jwtSigningKey = jwtSection["SigningKey"];
+if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+    string.IsNullOrWhiteSpace(jwtAudience) ||
+    string.IsNullOrWhiteSpace(jwtSigningKey) ||
+    jwtSigningKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Issuer, Jwt:Audience, and Jwt:SigningKey (min 32 chars) must be configured.");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSigningKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "sub",
+            RoleClaimType = "role"
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AuthPolicies.TenantMember, policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireAssertion(context =>
+        {
+            if (context.User.IsInRole(AppRoles.PlatformAdmin))
+            {
+                return true;
+            }
+
+            var hasTenantClaim = Guid.TryParse(
+                context.User.FindFirst(AppClaimTypes.TenantId)?.Value,
+                out var tenantId) && tenantId != Guid.Empty;
+
+            if (!hasTenantClaim)
+            {
+                return false;
+            }
+
+            return AppRoles.TenantAssignable.Any(role => context.User.IsInRole(role));
+        });
+    });
+
+    options.AddPolicy(AuthPolicies.TenantOwnerOnly, policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole(AppRoles.PlatformAdmin, AppRoles.TenantOwner);
+    });
+
+    options.AddPolicy(AuthPolicies.BranchManagerOrOwner, policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole(AppRoles.PlatformAdmin, AppRoles.TenantOwner, AppRoles.BranchManager);
+    });
+
+    options.AddPolicy(AuthPolicies.StaffOrAbove, policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole(
+            AppRoles.PlatformAdmin,
+            AppRoles.TenantOwner,
+            AppRoles.BranchManager,
+            AppRoles.Staff,
+            AppRoles.KitchenStaff);
+    });
+});
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
@@ -68,6 +162,11 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+if (app.Configuration.GetValue<bool>("Seed:RunOnStartup"))
+{
+    await DbSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.IsDevelopment());
+}
+
 app.UseExceptionHandler();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging();
@@ -96,6 +195,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseCors("ConfiguredOrigins");
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
