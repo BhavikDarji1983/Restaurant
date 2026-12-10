@@ -12,6 +12,7 @@ import { MenuManagementPage } from './features/menu/MenuManagementPage';
 import { CartProvider } from './features/ordering/CartContext';
 import { ScanQrPage } from './features/ordering/ScanQrPage';
 import { BranchOrdersPage } from './features/orders/BranchOrdersPage';
+import { BranchPaymentsPage } from './features/payments/BranchPaymentsPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
 
@@ -104,6 +105,14 @@ function AppShell() {
             element={
               <ProtectedRoute>
                 <KitchenDisplayPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/branches/:branchId/payments"
+            element={
+              <ProtectedRoute>
+                <BranchPaymentsPage />
               </ProtectedRoute>
             }
           />

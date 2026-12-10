@@ -1,7 +1,7 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { useEffect, useRef, useState } from 'react';
 import { getApiBaseUrl, getMobileAccessToken } from '../api/client';
-import type { OrderStatus } from '../types/api';
+import type { OrderPaymentStatus, OrderStatus } from '../types/api';
 
 export type RealtimeStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -12,6 +12,7 @@ export interface OrderRealtimeEventDto {
   orderNumber: string;
   tableNumber: string;
   status: OrderStatus;
+  paymentStatus: OrderPaymentStatus;
   totalAmount: number;
   placedAtUtc: string;
   changedAtUtc: string;
@@ -49,6 +50,7 @@ export function useMobileBranchOrderHub(params: {
 
     connection.on('OrderCreated', (evt: OrderRealtimeEventDto) => onEventRef.current(evt));
     connection.on('OrderStatusChanged', (evt: OrderRealtimeEventDto) => onEventRef.current(evt));
+    connection.on('OrderPaymentUpdated', (evt: OrderRealtimeEventDto) => onEventRef.current(evt));
 
     connection.onreconnecting(() => {
       if (!disposed) setStatus('reconnecting');
@@ -124,6 +126,7 @@ export function useMobileGuestOrderHub(params: {
 
     connection.on('OrderCreated', (evt: OrderRealtimeEventDto) => onEventRef.current(evt));
     connection.on('OrderStatusChanged', (evt: OrderRealtimeEventDto) => onEventRef.current(evt));
+    connection.on('OrderPaymentUpdated', (evt: OrderRealtimeEventDto) => onEventRef.current(evt));
 
     connection.onreconnecting(() => {
       if (!disposed) setStatus('reconnecting');

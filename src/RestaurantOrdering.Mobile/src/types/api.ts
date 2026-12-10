@@ -316,3 +316,82 @@ export interface PagedResultDto<T> {
   page: number;
   pageSize: number;
 }
+
+export type PaymentMethod = 'Cash' | 'OnlineRazorpay' | 'ManualCounter';
+export type PaymentProviderType = 'Cash' | 'Manual' | 'Razorpay';
+export type PaymentState =
+  | 'Pending'
+  | 'Authorized'
+  | 'Captured'
+  | 'PartiallyRefunded'
+  | 'Refunded'
+  | 'Failed'
+  | 'Cancelled';
+export type PaymentTransactionType =
+  | 'CreateOrder'
+  | 'Authorization'
+  | 'Capture'
+  | 'WebhookEvent'
+  | 'Refund'
+  | 'CashRecorded'
+  | 'Failure';
+export type RefundStatus = 'Pending' | 'Processed' | 'Failed';
+
+export interface PaymentCheckoutPayloadDto {
+  provider: string;
+  providerOrderId: string | null;
+  keyId: string | null;
+  amountSubunits: number;
+  currencyCode: string;
+  orderNumber: string;
+  description: string;
+}
+
+export interface PaymentTransactionDto {
+  id: string;
+  provider: PaymentProviderType;
+  type: PaymentTransactionType;
+  providerEventId: string | null;
+  providerReferenceId: string | null;
+  amount: number;
+  currencyCode: string;
+  status: string;
+  occurredAtUtc: string;
+}
+
+export interface RefundDto {
+  id: string;
+  provider: PaymentProviderType;
+  providerRefundId: string | null;
+  amount: number;
+  currencyCode: string;
+  status: RefundStatus;
+  reason: string;
+  failureReason: string | null;
+  requestedByDisplayName: string | null;
+  createdAtUtc: string;
+  processedAtUtc: string | null;
+}
+
+export interface PaymentDto {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  method: PaymentMethod;
+  provider: PaymentProviderType;
+  status: PaymentState;
+  currencyCode: string;
+  amount: number;
+  refundedAmount: number;
+  providerOrderId: string | null;
+  providerPaymentId: string | null;
+  failureCode: string | null;
+  failureReason: string | null;
+  notes: string | null;
+  recordedByDisplayName: string | null;
+  createdAtUtc: string;
+  paidAtUtc: string | null;
+  checkout: PaymentCheckoutPayloadDto | null;
+  transactions: PaymentTransactionDto[];
+  refunds: RefundDto[];
+}

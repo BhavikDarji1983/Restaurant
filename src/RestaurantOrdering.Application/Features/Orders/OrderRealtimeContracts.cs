@@ -9,6 +9,7 @@ public sealed record OrderRealtimeEventDto(
     string OrderNumber,
     string TableNumber,
     OrderStatus Status,
+    OrderPaymentStatus PaymentStatus,
     decimal TotalAmount,
     DateTimeOffset PlacedAtUtc,
     DateTimeOffset ChangedAtUtc);
@@ -21,6 +22,11 @@ public interface IOrderRealtimeNotifier
         CancellationToken cancellationToken);
 
     Task NotifyOrderStatusChangedAsync(
+        OrderDetailDto order,
+        Guid customerSessionId,
+        CancellationToken cancellationToken);
+
+    Task NotifyOrderPaymentUpdatedAsync(
         OrderDetailDto order,
         Guid customerSessionId,
         CancellationToken cancellationToken);

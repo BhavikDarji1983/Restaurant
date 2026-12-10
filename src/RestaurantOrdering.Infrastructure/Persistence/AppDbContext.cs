@@ -5,6 +5,7 @@ using RestaurantOrdering.Domain.Common;
 using RestaurantOrdering.Domain.Identity;
 using RestaurantOrdering.Domain.Menu;
 using RestaurantOrdering.Domain.Ordering;
+using RestaurantOrdering.Domain.Payments;
 using RestaurantOrdering.Domain.Tables;
 using RestaurantOrdering.Domain.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
@@ -33,6 +34,9 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderItemModifier> OrderItemModifiers => Set<OrderItemModifier>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
+    public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<BranchUserAssignment> BranchUserAssignments => Set<BranchUserAssignment>();
     public DbSet<UserRefreshToken> RefreshTokens => Set<UserRefreshToken>();
 

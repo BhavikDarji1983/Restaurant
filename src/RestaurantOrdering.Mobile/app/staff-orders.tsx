@@ -18,6 +18,7 @@ import type {
   OrderStatus,
   OrderSummaryDto,
   PagedResultDto,
+  PaymentDto,
 } from '../src/types/api';
 
 export default function StaffOrdersScreen() {
@@ -78,6 +79,38 @@ export default function StaffOrdersScreen() {
         `/api/v1/tenants/${tenantId}/branches/${selectedBranchId}/orders/${selectedOrderId}`,
       ),
     enabled: Boolean(tenantId && selectedBranchId && selectedOrderId),
+  });
+
+  const orderPaymentsQuery = useQuery({
+    queryKey: ['mobile', 'branch', selectedBranchId, 'order-payments', selectedOrderId],
+    queryFn: () =>
+      apiFetch<PaymentDto[]>(
+        `/api/v1/tenants/${tenantId}/branches/${selectedBranchId}/orders/${selectedOrderId}/payments`,
+      ),
+    enabled: Boolean(tenantId && selectedBranchId && selectedOrderId),
+  });
+
+  const collectCashMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      apiFetch<PaymentDto>(
+        `/api/v1/tenants/${tenantId}/branches/${selectedBranchId}/orders/${orderId}/payments/cash`,
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': `mob-cash-${orderId}-${Date.now()}` },
+          body: JSON.stringify({ notes: 'Collected on staff mobile' }),
+        },
+      ),
+    onSuccess: (payment) => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ['mobile', 'branch', selectedBranchId, 'orders'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['mobile', 'branch', selectedBranchId, 'order', payment.orderId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['mobile', 'branch', selectedBranchId, 'order-payments', payment.orderId],
+      });
+    },
+    onError: (err) => setActionError(err.message),
   });
 
   const transitionMutation = useMutation({
@@ -160,7 +193,9 @@ export default function StaffOrdersScreen() {
                 <Text style={styles.title}>
                   {order.orderNumber} (Table {order.tableNumber})
                 </Text>
-                <Text style={styles.badge}>{order.status}</Text>
+                <Text style={styles.badge}>
+                  {order.status} • {order.paymentStatus}
+                </Text>
               </View>
               <Text style={styles.muted}>
                 {order.itemCount} item(s) — {order.currencyCode} {order.totalAmount.toFixed(2)}
@@ -199,6 +234,19 @@ export default function StaffOrdersScreen() {
                     <Text style={styles.buttonText}>Complete</Text>
                   </Pressable>
                 ) : null}
+                {order.status !== 'Cancelled' &&
+                order.status !== 'Rejected' &&
+                order.paymentStatus !== 'Paid' &&
+                order.paymentStatus !== 'Refunded' &&
+                order.paymentStatus !== 'PartiallyRefunded' ? (
+                  <Pressable
+                    style={styles.button}
+                    disabled={collectCashMutation.isPending}
+                    onPress={() => collectCashMutation.mutate(order.id)}
+                  >
+                    <Text style={styles.buttonText}>Collect Cash</Text>
+                  </Pressable>
+                ) : null}
               </View>
             </View>
           ))
@@ -207,7 +255,7 @@ export default function StaffOrdersScreen() {
         {selectedOrderId && detailQuery.data ? (
           <View style={styles.card}>
             <Text style={styles.title}>
-              {detailQuery.data.orderNumber} — {detailQuery.data.status}
+              {detailQuery.data.orderNumber} — {detailQuery.data.status} ({detailQuery.data.paymentStatus})
             </Text>
             {detailQuery.data.items.map((item) => (
               <Text key={item.id} style={styles.muted}>
@@ -215,6 +263,16 @@ export default function StaffOrdersScreen() {
                 {item.variantName ? ` (${item.variantName})` : ''}
               </Text>
             ))}
+            {orderPaymentsQuery.data && orderPaymentsQuery.data.length > 0 ? (
+              <View style={{ gap: 4, marginTop: 4 }}>
+                <Text style={styles.title}>Payments</Text>
+                {orderPaymentsQuery.data.map((p) => (
+                  <Text key={p.id} style={styles.muted}>
+                    {p.method}: {p.status} ({p.currencyCode} {p.amount.toFixed(2)})
+                  </Text>
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>

@@ -12,12 +12,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../src/api/client';
 import { loadGuestSessionToken } from '../src/auth/tokenStorage';
 import { useMobileGuestOrderHub } from '../src/realtime/useOrderHub';
-import type { OrderDetailDto, OrderSummaryDto } from '../src/types/api';
+import type { OrderDetailDto, OrderSummaryDto, PaymentDto, PaymentMethod } from '../src/types/api';
 
 export default function GuestOrdersScreen() {
   const queryClient = useQueryClient();
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   useEffect(() => {
     void loadGuestSessionToken().then(setSessionToken);
@@ -31,10 +32,18 @@ export default function GuestOrdersScreen() {
         void queryClient.invalidateQueries({
           queryKey: ['mobile', 'order', sessionToken, evt.orderId],
         });
+        void queryClient.invalidateQueries({
+          queryKey: ['mobile', 'order-payments', sessionToken, evt.orderId],
+        });
       }
     },
     onReconnect: () => {
       void queryClient.invalidateQueries({ queryKey: ['mobile', 'orders', sessionToken] });
+      if (selectedOrderId) {
+        void queryClient.invalidateQueries({
+          queryKey: ['mobile', 'order-payments', sessionToken, selectedOrderId],
+        });
+      }
     },
   });
 
@@ -56,6 +65,40 @@ export default function GuestOrdersScreen() {
         headers: { 'X-Guest-Session-Token': sessionToken! },
       }),
     enabled: Boolean(sessionToken && selectedOrderId),
+  });
+
+  const paymentsQuery = useQuery({
+    queryKey: ['mobile', 'order-payments', sessionToken, selectedOrderId],
+    queryFn: () =>
+      apiFetch<PaymentDto[]>(`/api/v1/public/orders/${selectedOrderId}/payments`, {
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': sessionToken! },
+      }),
+    enabled: Boolean(sessionToken && selectedOrderId),
+  });
+
+  const createPaymentMutation = useMutation({
+    mutationFn: ({ orderId, method }: { orderId: string; method: PaymentMethod }) =>
+      apiFetch<PaymentDto>(`/api/v1/public/orders/${orderId}/payments`, {
+        method: 'POST',
+        skipAuth: true,
+        headers: {
+          'X-Guest-Session-Token': sessionToken!,
+          'Idempotency-Key': `mob-pay-${orderId}-${method}-${Date.now()}`,
+        },
+        body: JSON.stringify({ method }),
+      }),
+    onSuccess: (created) => {
+      setPaymentError(null);
+      void queryClient.invalidateQueries({ queryKey: ['mobile', 'orders', sessionToken] });
+      void queryClient.invalidateQueries({
+        queryKey: ['mobile', 'order', sessionToken, created.orderId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['mobile', 'order-payments', sessionToken, created.orderId],
+      });
+    },
+    onError: (err) => setPaymentError(err.message),
   });
 
   const cancelMutation = useMutation({
@@ -99,7 +142,9 @@ export default function GuestOrdersScreen() {
             <View key={order.id} style={styles.card}>
               <View style={styles.rowBetween}>
                 <Text style={styles.title}>{order.orderNumber}</Text>
-                <Text style={styles.statusBadge}>{order.status}</Text>
+                <Text style={styles.statusBadge}>
+                  {order.status} • {order.paymentStatus}
+                </Text>
               </View>
               <Text style={styles.muted}>
                 {order.itemCount} item(s) — {order.currencyCode} {order.totalAmount.toFixed(2)}
@@ -127,8 +172,9 @@ export default function GuestOrdersScreen() {
         {selectedOrderId && detailQuery.data ? (
           <View style={styles.card}>
             <Text style={styles.title}>
-              {detailQuery.data.orderNumber} ({detailQuery.data.status})
+              {detailQuery.data.orderNumber} ({detailQuery.data.status} • {detailQuery.data.paymentStatus})
             </Text>
+            {paymentError ? <Text style={styles.errorText}>{paymentError}</Text> : null}
             {detailQuery.data.items.map((item) => (
               <Text key={item.id} style={styles.muted}>
                 {item.quantity}x {item.itemName}
@@ -136,6 +182,51 @@ export default function GuestOrdersScreen() {
                 {detailQuery.data.currencyCode} {item.lineTotal.toFixed(2)}
               </Text>
             ))}
+
+            {detailQuery.data.status !== 'Cancelled' &&
+            detailQuery.data.status !== 'Rejected' &&
+            detailQuery.data.paymentStatus !== 'Paid' &&
+            detailQuery.data.paymentStatus !== 'Refunded' &&
+            detailQuery.data.paymentStatus !== 'PartiallyRefunded' ? (
+              <View style={styles.rowActions}>
+                <Pressable
+                  style={styles.button}
+                  disabled={createPaymentMutation.isPending}
+                  onPress={() =>
+                    createPaymentMutation.mutate({
+                      orderId: detailQuery.data.id,
+                      method: 'Cash',
+                    })
+                  }
+                >
+                  <Text style={styles.buttonText}>Request Pay Cash</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.button}
+                  disabled={createPaymentMutation.isPending}
+                  onPress={() =>
+                    createPaymentMutation.mutate({
+                      orderId: detailQuery.data.id,
+                      method: 'OnlineRazorpay',
+                    })
+                  }
+                >
+                  <Text style={styles.buttonText}>Pay Online</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {paymentsQuery.data && paymentsQuery.data.length > 0 ? (
+              <View style={{ gap: 4, marginTop: 4 }}>
+                <Text style={styles.title}>Payments</Text>
+                {paymentsQuery.data.map((p) => (
+                  <Text key={p.id} style={styles.muted}>
+                    {p.method}: {p.status} ({p.currencyCode} {p.amount.toFixed(2)})
+                    {p.checkout?.providerOrderId ? ` • Ref ${p.checkout.providerOrderId}` : ''}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>

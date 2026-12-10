@@ -13,4 +13,9 @@ internal sealed class NullOrderRealtimeNotifier : IOrderRealtimeNotifier
         OrderDetailDto order,
         Guid customerSessionId,
         CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task NotifyOrderPaymentUpdatedAsync(
+        OrderDetailDto order,
+        Guid customerSessionId,
+        CancellationToken cancellationToken) => Task.CompletedTask;
 }

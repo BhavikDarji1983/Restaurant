@@ -110,6 +110,14 @@ public sealed class SignalROrderRealtimeNotifier : IOrderRealtimeNotifier
         return BroadcastAsync("OrderStatusChanged", order, customerSessionId, cancellationToken);
     }
 
+    public Task NotifyOrderPaymentUpdatedAsync(
+        OrderDetailDto order,
+        Guid customerSessionId,
+        CancellationToken cancellationToken)
+    {
+        return BroadcastAsync("OrderPaymentUpdated", order, customerSessionId, cancellationToken);
+    }
+
     private async Task BroadcastAsync(
         string eventName,
         OrderDetailDto order,
@@ -123,6 +131,7 @@ public sealed class SignalROrderRealtimeNotifier : IOrderRealtimeNotifier
             order.OrderNumber,
             order.TableNumber,
             order.Status,
+            order.PaymentStatus,
             order.TotalAmount,
             order.PlacedAtUtc,
             _timeProvider.GetUtcNow());

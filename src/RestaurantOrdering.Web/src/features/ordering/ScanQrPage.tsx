@@ -8,6 +8,8 @@ import type {
   GuestSessionInfoDto,
   OrderDetailDto,
   OrderSummaryDto,
+  PaymentDto,
+  PaymentMethod,
   PublicMenuItemDto,
   PublicMenuResponseDto,
   QrResolveResponseDto,
@@ -63,6 +65,7 @@ export function ScanQrPage() {
   const [customerNotes, setCustomerNotes] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const { items: cartItems, totalQuantity, addItem, updateQuantity, removeItem, clearCart } =
@@ -185,12 +188,14 @@ export function ScanQrPage() {
       void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
       if (selectedOrderId === evt.orderId) {
         void queryClient.invalidateQueries({ queryKey: ['public', 'order', sessionToken, evt.orderId] });
+        void queryClient.invalidateQueries({ queryKey: ['public', 'order-payments', sessionToken, evt.orderId] });
       }
     },
     onReconnect: () => {
       void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
       if (selectedOrderId) {
         void queryClient.invalidateQueries({ queryKey: ['public', 'order', sessionToken, selectedOrderId] });
+        void queryClient.invalidateQueries({ queryKey: ['public', 'order-payments', sessionToken, selectedOrderId] });
       }
     },
   });
@@ -203,6 +208,36 @@ export function ScanQrPage() {
         headers: { 'X-Guest-Session-Token': sessionToken! },
       }),
     enabled: Boolean(sessionToken && selectedOrderId),
+  });
+
+  const orderPaymentsQuery = useQuery({
+    queryKey: ['public', 'order-payments', sessionToken, selectedOrderId],
+    queryFn: () =>
+      apiFetch<PaymentDto[]>(`/api/v1/public/orders/${selectedOrderId}/payments`, {
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': sessionToken! },
+      }),
+    enabled: Boolean(sessionToken && selectedOrderId),
+  });
+
+  const createPaymentMutation = useMutation({
+    mutationFn: ({ orderId, method }: { orderId: string; method: PaymentMethod }) =>
+      apiFetch<PaymentDto>(`/api/v1/public/orders/${orderId}/payments`, {
+        method: 'POST',
+        skipAuth: true,
+        headers: {
+          'X-Guest-Session-Token': sessionToken!,
+          'Idempotency-Key': `pay-${orderId}-${method}-${Date.now()}`,
+        },
+        body: JSON.stringify({ method }),
+      }),
+    onSuccess: (created) => {
+      setPaymentError(null);
+      void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
+      void queryClient.invalidateQueries({ queryKey: ['public', 'order', sessionToken, created.orderId] });
+      void queryClient.invalidateQueries({ queryKey: ['public', 'order-payments', sessionToken, created.orderId] });
+    },
+    onError: (err) => setPaymentError(err.message),
   });
 
   const placeOrderMutation = useMutation({
@@ -625,6 +660,12 @@ export function ScanQrPage() {
               </button>
             </div>
 
+            {paymentError ? (
+              <div role="alert" style={{ color: 'var(--color-error-text)', marginTop: 8 }}>
+                {paymentError}
+              </div>
+            ) : null}
+
             {ordersQuery.isLoading ? (
               <LoadingState title="Loading table orders..." />
             ) : !ordersQuery.data || ordersQuery.data.length === 0 ? (
@@ -637,7 +678,20 @@ export function ScanQrPage() {
                   <div className="meta-item" key={order.id}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <strong>{order.orderNumber}</strong>
-                      <span className="badge badge-warning">{order.status}</span>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <span className="badge badge-warning">{order.status}</span>
+                        <span
+                          className={`badge ${
+                            order.paymentStatus === 'Paid'
+                              ? 'badge-success'
+                              : order.paymentStatus === 'Failed'
+                                ? 'badge-error'
+                                : 'badge-warning'
+                          }`}
+                        >
+                          {order.paymentStatus}
+                        </span>
+                      </div>
                     </div>
                     <div style={{ fontSize: '0.9rem', marginTop: 6 }}>
                       {order.itemCount} item(s) — {order.currencyCode} {order.totalAmount.toFixed(2)}
@@ -674,7 +728,8 @@ export function ScanQrPage() {
             {selectedOrderId && orderDetailQuery.data ? (
               <div className="meta-item" style={{ marginTop: 12 }}>
                 <strong>
-                  {orderDetailQuery.data.orderNumber} — Status: {orderDetailQuery.data.status}
+                  {orderDetailQuery.data.orderNumber} — Status: {orderDetailQuery.data.status} • Payment:{' '}
+                  {orderDetailQuery.data.paymentStatus}
                 </strong>
                 <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
                   {orderDetailQuery.data.items.map((item) => (
@@ -691,6 +746,60 @@ export function ScanQrPage() {
                     .map((h) => `${h.toStatus} (${new Date(h.changedAtUtc).toLocaleTimeString()})`)
                     .join(' → ')}
                 </div>
+
+                {orderDetailQuery.data.status !== 'Cancelled' &&
+                orderDetailQuery.data.status !== 'Rejected' &&
+                orderDetailQuery.data.paymentStatus !== 'Paid' &&
+                orderDetailQuery.data.paymentStatus !== 'Refunded' &&
+                orderDetailQuery.data.paymentStatus !== 'PartiallyRefunded' ? (
+                  <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '0.35rem 0.7rem', fontSize: '0.85rem', background: '#065f46' }}
+                      disabled={createPaymentMutation.isPending}
+                      onClick={() =>
+                        createPaymentMutation.mutate({
+                          orderId: orderDetailQuery.data.id,
+                          method: 'Cash',
+                        })
+                      }
+                    >
+                      Request Pay Cash at Table
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '0.35rem 0.7rem', fontSize: '0.85rem' }}
+                      disabled={createPaymentMutation.isPending}
+                      onClick={() =>
+                        createPaymentMutation.mutate({
+                          orderId: orderDetailQuery.data.id,
+                          method: 'OnlineRazorpay',
+                        })
+                      }
+                    >
+                      Pay Online (Razorpay)
+                    </button>
+                  </div>
+                ) : null}
+
+                {orderPaymentsQuery.data && orderPaymentsQuery.data.length > 0 ? (
+                  <div style={{ marginTop: 10, fontSize: '0.85rem' }}>
+                    <strong>Payment Attempts:</strong>
+                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                      {orderPaymentsQuery.data.map((p) => (
+                        <li key={p.id}>
+                          {p.method} — <strong>{p.status}</strong> ({p.currencyCode} {p.amount.toFixed(2)})
+                          {p.checkout?.providerOrderId
+                            ? ` • Razorpay Order: ${p.checkout.providerOrderId} (Key: ${p.checkout.keyId ?? 'configured'}) — waiting for webhook confirmation`
+                            : ''}
+                          {p.failureReason ? ` • Error: ${p.failureReason}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

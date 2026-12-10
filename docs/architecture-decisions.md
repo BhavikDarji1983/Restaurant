@@ -91,3 +91,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Configure `@microsoft/signalr` clients on both Web and Mobile with `withAutomaticReconnect()` and trigger TanStack Query invalidation inside `onreconnected` so missed updates during drops are reconciled from PostgreSQL.
 - **Consequences:** Cross-tenant and cross-branch eavesdropping over SignalR is blocked server-side, and clients recover cleanly from transient disconnects.
 - **Security/Performance Impact:** `GET .../orders/kitchen-queue` loads `Confirmed`, `Preparing`, and `Ready` orders with split queries in one round-trip for KDS timers.
+
+## ADR-013 Phase 8 Payment Provider Abstraction, Cash/Manual Flow & Signed Idempotent Webhooks (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 8 introduces guest payment options (`Cash`, `OnlineRazorpay`), staff cash collection, manager/owner refunds, Razorpay adapter integration, and webhook processing.
+- **Decision:**
+  1. Model `Payments`, `PaymentTransactions` (with JSONB metadata and unique `(Provider, ProviderEventId)` constraint), and `Refunds` in PostgreSQL (`20261210105337_AddPaymentsTransactionsAndRefunds`), mapping `PaymentState` transitions strictly back to `Order.PaymentStatus`.
+  2. Abstract external gateways behind `IPaymentGateway` with `RazorpayPaymentGateway` using `IHttpClientFactory` (`Basic` Auth with `KeyId:KeySecret`) and failing explicitly (`422` `razorpay_not_configured`) when credentials are disabled rather than simulating fake provider success.
+  3. Never trust frontend redirects or callbacks as proof of payment: online payments only capture via `POST /api/v1/webhooks/payments/razorpay` after constant-time HMAC-SHA256 verification (`X-Razorpay-Signature` against raw UTF-8 body and `WebhookSecret`), currency/amount validation, and idempotent deduplication (`X-Razorpay-Event-Id` / SHA-256 fallback).
+  4. Restrict cash capture (`POST .../orders/{orderId}/payments/cash`) to `StaffOrAbove` and refunds (`POST .../payments/{paymentId}/refund`) to `BranchManagerOrOwner`, enforcing cumulative `RefundedAmount <= Amount` invariants and broadcasting `OrderPaymentUpdated` over SignalR after commit.
+- **Consequences:** Additional providers (Stripe, PhonePe) can implement `IPaymentGateway` cleanly without changing order or controller flows; webhook replays and concurrent deliveries are safely deduplicated in PostgreSQL.
+- **Security/Performance Impact:** `KeySecret` and `WebhookSecret` never leave server configuration; filtered unique indexes on `(Provider, ProviderOrderId)`, `(Provider, ProviderPaymentId)`, `(Provider, ProviderEventId)`, and `(Provider, ProviderRefundId)` prevent duplicate financial mutations.

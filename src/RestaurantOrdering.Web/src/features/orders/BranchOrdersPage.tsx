@@ -4,7 +4,13 @@ import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../../shared/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import { useBranchOrderHub } from '../../shared/realtime/useOrderHub';
-import type { OrderDetailDto, OrderStatus, OrderSummaryDto, PagedResultDto } from '../../shared/types/api';
+import type {
+  OrderDetailDto,
+  OrderStatus,
+  OrderSummaryDto,
+  PagedResultDto,
+  PaymentDto,
+} from '../../shared/types/api';
 import { useAuth } from '../auth/AuthContext';
 
 const STATUS_OPTIONS: Array<'' | OrderStatus> = [
@@ -93,6 +99,25 @@ export function BranchOrdersPage() {
     onError: (err) => setActionError(err.message),
   });
 
+  const collectCashMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      apiFetch<PaymentDto>(
+        `/api/v1/tenants/${tenantId}/branches/${branchId}/orders/${orderId}/payments/cash`,
+        {
+          method: 'POST',
+          headers: { 'Idempotency-Key': `cash-${orderId}-${Date.now()}` },
+          body: JSON.stringify({ notes: 'Collected by staff at branch' }),
+        },
+      ),
+    onSuccess: (payment) => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ['branch', branchId, 'orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['branch', branchId, 'order', payment.orderId] });
+      void queryClient.invalidateQueries({ queryKey: ['branch', branchId, 'payments'] });
+    },
+    onError: (err) => setActionError(err.message),
+  });
+
   const canDoStaffTransitions =
     user?.roles.some((r) => r === 'Staff' || r === 'BranchManager' || r === 'TenantOwner' || r === 'PlatformAdmin') ??
     false;
@@ -119,6 +144,9 @@ export function BranchOrdersPage() {
           <div style={{ display: 'flex', gap: 8 }}>
             <Link to={`/branches/${branchId}/kitchen`} className="btn" style={{ textDecoration: 'none' }}>
               Kitchen Display
+            </Link>
+            <Link to={`/branches/${branchId}/payments`} className="btn" style={{ textDecoration: 'none' }}>
+              Payments
             </Link>
             <Link to="/dashboard" className="btn" style={{ textDecoration: 'none', background: '#52525b' }}>
               Workspace
@@ -173,7 +201,20 @@ export function BranchOrdersPage() {
               <div className="meta-item" key={order.id}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                   <strong>{order.orderNumber}</strong>
-                  <span className="badge badge-warning">{order.status}</span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <span className="badge badge-warning">{order.status}</span>
+                    <span
+                      className={`badge ${
+                        order.paymentStatus === 'Paid'
+                          ? 'badge-success'
+                          : order.paymentStatus === 'Failed'
+                            ? 'badge-error'
+                            : 'badge-warning'
+                      }`}
+                    >
+                      {order.paymentStatus}
+                    </span>
+                  </div>
                 </div>
                 <div style={{ fontSize: '0.9rem', marginTop: 4 }}>
                   Table {order.tableNumber} • {order.itemCount} item(s) • {order.currencyCode}{' '}
@@ -267,6 +308,26 @@ export function BranchOrdersPage() {
                       }
                     >
                       Complete
+                    </button>
+                  ) : null}
+                  {canDoStaffTransitions &&
+                  order.status !== 'Cancelled' &&
+                  order.status !== 'Rejected' &&
+                  order.paymentStatus !== 'Paid' &&
+                  order.paymentStatus !== 'Refunded' &&
+                  order.paymentStatus !== 'PartiallyRefunded' ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.8rem', background: '#1d4ed8' }}
+                      disabled={collectCashMutation.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Mark cash payment collected for ${order.orderNumber}?`)) {
+                          collectCashMutation.mutate(order.id);
+                        }
+                      }}
+                    >
+                      Collect Cash
                     </button>
                   ) : null}
                 </div>

@@ -8,6 +8,7 @@ using RestaurantOrdering.Application.Features.Auth;
 using RestaurantOrdering.Application.Features.Menu;
 using RestaurantOrdering.Application.Features.Onboarding;
 using RestaurantOrdering.Application.Features.Orders;
+using RestaurantOrdering.Application.Features.Payments;
 using RestaurantOrdering.Application.Features.PublicOrdering;
 using RestaurantOrdering.Application.Features.PublicSessions;
 using RestaurantOrdering.Application.Features.Restaurants;
@@ -16,6 +17,7 @@ using RestaurantOrdering.Application.Features.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
 using RestaurantOrdering.Infrastructure.Menu;
 using RestaurantOrdering.Infrastructure.Ordering;
+using RestaurantOrdering.Infrastructure.Payments;
 using RestaurantOrdering.Infrastructure.Persistence;
 using RestaurantOrdering.Infrastructure.Storage;
 using RestaurantOrdering.Infrastructure.Tables;
@@ -64,9 +66,12 @@ public static class DependencyInjection
 
         services.Configure<QrOptions>(configuration.GetSection(QrOptions.SectionName));
         services.Configure<ImageStorageOptions>(configuration.GetSection(ImageStorageOptions.SectionName));
+        services.Configure<RazorpayOptions>(configuration.GetSection(RazorpayOptions.SectionName));
+        services.AddHttpClient("Razorpay");
 
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IImageStorageService, LocalFileImageStorageService>();
+        services.AddSingleton<IPaymentGateway, RazorpayPaymentGateway>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantScopeGuard, TenantScopeGuard>();
         services.AddScoped<ITenantAccessService, TenantAccessService>();
@@ -82,6 +87,9 @@ public static class DependencyInjection
         services.TryAddScoped<IOrderRealtimeNotifier, NullOrderRealtimeNotifier>();
         services.AddScoped<IGuestOrderService, OrderService>();
         services.AddScoped<IBranchOrderService, OrderService>();
+        services.AddScoped<IGuestPaymentService, PaymentService>();
+        services.AddScoped<IBranchPaymentService, PaymentService>();
+        services.AddScoped<IPaymentWebhookService, PaymentService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>(

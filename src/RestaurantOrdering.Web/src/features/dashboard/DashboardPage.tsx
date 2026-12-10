@@ -124,6 +124,13 @@ export function DashboardPage() {
                         Kitchen Display
                       </Link>
                       <Link
+                        to={`/branches/${branch.id}/payments`}
+                        className="btn"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
+                      >
+                        Payments
+                      </Link>
+                      <Link
                         to={`/branches/${branch.id}/tables`}
                         className="btn"
                         style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
