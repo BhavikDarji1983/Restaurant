@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrdering.Application.Common.Exceptions;
+using RestaurantOrdering.Application.Common.Interfaces;
 using RestaurantOrdering.Application.Features.Restaurants;
 using RestaurantOrdering.Application.Features.Tenants;
 using RestaurantOrdering.Domain.Tenants;
@@ -9,13 +11,20 @@ namespace RestaurantOrdering.Infrastructure.Tenants;
 
 public sealed class RestaurantManagementService : IRestaurantManagementService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     private readonly AppDbContext _dbContext;
     private readonly ITenantScopeGuard _scopeGuard;
+    private readonly IImageStorageService _imageStorage;
 
-    public RestaurantManagementService(AppDbContext dbContext, ITenantScopeGuard scopeGuard)
+    public RestaurantManagementService(
+        AppDbContext dbContext,
+        ITenantScopeGuard scopeGuard,
+        IImageStorageService imageStorage)
     {
         _dbContext = dbContext;
         _scopeGuard = scopeGuard;
+        _imageStorage = imageStorage;
     }
 
     public async Task<IReadOnlyList<RestaurantDto>> GetRestaurantsAsync(
@@ -219,4 +228,157 @@ public sealed class RestaurantManagementService : IRestaurantManagementService
             branch.TimeZoneId,
             branch.IsActive);
     }
+
+    public async Task<IReadOnlyList<BranchOperatingHoursDto>> GetBranchHoursAsync(
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken cancellationToken)
+    {
+        await _scopeGuard.EnsureBranchAccessAsync(tenantId, branchId, requireManagerOrAbove: false, cancellationToken);
+
+        var branch = await _dbContext.RestaurantBranches
+            .AsNoTracking()
+            .FirstOrDefaultAsync(b => b.Id == branchId && b.TenantId == tenantId, cancellationToken)
+            ?? throw new NotFoundException("RestaurantBranch", branchId);
+
+        return DeserializeHours(branch.OperatingHoursJson);
+    }
+
+    public async Task<IReadOnlyList<BranchOperatingHoursDto>> UpdateBranchHoursAsync(
+        Guid tenantId,
+        Guid branchId,
+        UpdateBranchHoursRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _scopeGuard.EnsureBranchAccessAsync(tenantId, branchId, requireManagerOrAbove: true, cancellationToken);
+
+        var branch = await _dbContext.RestaurantBranches
+            .FirstOrDefaultAsync(b => b.Id == branchId && b.TenantId == tenantId, cancellationToken)
+            ?? throw new NotFoundException("RestaurantBranch", branchId);
+
+        var ordered = request.Days
+            .OrderBy(d => d.Day)
+            .Select(d => new BranchOperatingHoursDto(
+                d.Day,
+                d.IsClosed,
+                d.IsClosed ? "00:00" : d.OpenTime.Trim(),
+                d.IsClosed ? "00:00" : d.CloseTime.Trim()))
+            .ToList();
+
+        branch.SetOperatingHoursJson(JsonSerializer.Serialize(ordered, JsonOptions));
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return ordered;
+    }
+
+    public async Task<TenantBrandingDto> GetBrandingAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        await _scopeGuard.EnsureTenantAccessAsync(tenantId, cancellationToken);
+
+        var tenant = await _dbContext.Tenants
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", tenantId);
+
+        return MapBranding(tenant);
+    }
+
+    public async Task<TenantBrandingDto> UpdateBrandingAsync(
+        Guid tenantId,
+        UpdateTenantBrandingRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _scopeGuard.EnsureTenantOwnerAsync(tenantId, cancellationToken);
+
+        var tenant = await _dbContext.Tenants
+            .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", tenantId);
+
+        tenant.UpdateBranding(
+            request.BrandDisplayName,
+            request.PrimaryColorHex,
+            tenant.LogoUrl,
+            request.SupportEmail,
+            request.SupportPhone);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return MapBranding(tenant);
+    }
+
+    public async Task<TenantBrandingDto> UploadBrandingLogoAsync(
+        Guid tenantId,
+        Stream content,
+        string fileName,
+        string contentType,
+        long contentLength,
+        CancellationToken cancellationToken)
+    {
+        await _scopeGuard.EnsureTenantOwnerAsync(tenantId, cancellationToken);
+
+        var tenant = await _dbContext.Tenants
+            .FirstOrDefaultAsync(t => t.Id == tenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", tenantId);
+
+        var oldLogoUrl = tenant.LogoUrl;
+        var stored = await _imageStorage.SaveTenantLogoAsync(
+            tenantId,
+            content,
+            fileName,
+            contentType,
+            contentLength,
+            cancellationToken);
+
+        tenant.UpdateBranding(
+            tenant.BrandDisplayName,
+            tenant.PrimaryColorHex,
+            stored.Url,
+            tenant.SupportEmail,
+            tenant.SupportPhone);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(oldLogoUrl))
+        {
+            await _imageStorage.DeleteImageAsync(oldLogoUrl, cancellationToken);
+        }
+
+        return MapBranding(tenant);
+    }
+
+    private static IReadOnlyList<BranchOperatingHoursDto> DeserializeHours(string? json)
+    {
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<BranchOperatingHoursDto>>(json, JsonOptions);
+                if (parsed is { Count: 7 })
+                {
+                    return parsed.OrderBy(d => d.Day).ToList();
+                }
+            }
+            catch (JsonException)
+            {
+                // Fall back to default operating schedule if malformed.
+            }
+        }
+
+        return Enum.GetValues<DayOfWeek>()
+            .OrderBy(d => d)
+            .Select(d => new BranchOperatingHoursDto(d, false, "09:00", "22:00"))
+            .ToList();
+    }
+
+    private static TenantBrandingDto MapBranding(Tenant tenant) =>
+        new(
+            tenant.Id,
+            tenant.Name,
+            tenant.Slug,
+            tenant.BrandDisplayName,
+            tenant.PrimaryColorHex,
+            tenant.LogoUrl,
+            tenant.SupportEmail,
+            tenant.SupportPhone);
 }

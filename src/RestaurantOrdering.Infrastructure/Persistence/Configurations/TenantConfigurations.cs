@@ -14,6 +14,11 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(x => x.Name).IsRequired().HasMaxLength(200);
         builder.Property(x => x.Slug).IsRequired().HasMaxLength(120);
         builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.BrandDisplayName).HasMaxLength(150);
+        builder.Property(x => x.PrimaryColorHex).HasMaxLength(7);
+        builder.Property(x => x.LogoUrl).HasMaxLength(500);
+        builder.Property(x => x.SupportEmail).HasMaxLength(200);
+        builder.Property(x => x.SupportPhone).HasMaxLength(40);
 
         builder.HasIndex(x => x.Slug).IsUnique();
     }
@@ -49,6 +54,7 @@ internal sealed class RestaurantBranchConfiguration : IEntityTypeConfiguration<R
         builder.Property(x => x.Name).IsRequired().HasMaxLength(200);
         builder.Property(x => x.Code).IsRequired().HasMaxLength(50);
         builder.Property(x => x.TimeZoneId).IsRequired().HasMaxLength(100);
+        builder.Property(x => x.OperatingHoursJson).HasColumnType("jsonb");
         builder.Property(x => x.IsActive).IsRequired();
 
         builder.HasOne<Tenant>()

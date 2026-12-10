@@ -13,6 +13,8 @@ import { CartProvider } from './features/ordering/CartContext';
 import { ScanQrPage } from './features/ordering/ScanQrPage';
 import { BranchOrdersPage } from './features/orders/BranchOrdersPage';
 import { BranchPaymentsPage } from './features/payments/BranchPaymentsPage';
+import { ReportsPage } from './features/reports/ReportsPage';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
 
@@ -137,6 +139,22 @@ function AppShell() {
             element={
               <ProtectedRoute>
                 <MenuManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute>
+                <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <SettingsPage />
               </ProtectedRoute>
             }
           />

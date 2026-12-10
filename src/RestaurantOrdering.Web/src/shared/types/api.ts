@@ -513,3 +513,94 @@ export interface PaymentDto {
   transactions: PaymentTransactionDto[];
   refunds: RefundDto[];
 }
+
+export interface RestaurantDto {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+}
+
+export interface RestaurantSettingsDto {
+  restaurantId: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+  allowGuestCancellationBeforeConfirm: boolean;
+  qrSessionExpiryMinutes: number;
+}
+
+export interface BranchOperatingHoursDto {
+  day: string | number;
+  isClosed: boolean;
+  openTime: string;
+  closeTime: string;
+}
+
+export interface TenantBrandingDto {
+  tenantId: string;
+  tenantName: string;
+  slug: string;
+  brandDisplayName: string | null;
+  primaryColorHex: string | null;
+  logoUrl: string | null;
+  supportEmail: string | null;
+  supportPhone: string | null;
+}
+
+export interface DailyRevenueSummary {
+  date: string;
+  orderCount: number;
+  grossRevenue: number;
+  serviceChargeAmount: number;
+  taxAmount: number;
+  collectedAmount: number;
+  refundedAmount: number;
+  netCollectedAmount: number;
+}
+
+export interface BranchRevenueSummary {
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  orderCount: number;
+  grossRevenue: number;
+  collectedTotal: number;
+  refundedTotal: number;
+  netCollected: number;
+}
+
+export interface TopItemMetric {
+  menuItemId: string;
+  itemName: string;
+  quantitySold: number;
+  itemRevenue: number;
+}
+
+export interface OrderRevenueReportDto {
+  tenantId: string;
+  branchId: string | null;
+  timeZoneId: string;
+  fromUtc: string;
+  toUtc: string;
+  currencyCode: string;
+  totalOrders: number;
+  activeOrders: number;
+  completedOrders: number;
+  cancelledOrRejectedOrders: number;
+  grossSalesSubtotal: number;
+  serviceChargeTotal: number;
+  taxTotal: number;
+  grossOrderTotal: number;
+  averageOrderValue: number;
+  cashCollectedTotal: number;
+  onlineCollectedTotal: number;
+  totalCollected: number;
+  totalRefunded: number;
+  netCollectedRevenue: number;
+  outstandingUnpaidTotal: number;
+  dailyBreakdown: DailyRevenueSummary[];
+  branchBreakdown: BranchRevenueSummary[];
+  topItems: TopItemMetric[];
+}

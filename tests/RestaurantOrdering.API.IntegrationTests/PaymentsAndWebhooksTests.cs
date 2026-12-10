@@ -45,7 +45,8 @@ public sealed class PaymentsAndWebhooksTests : IClassFixture<ApiWebApplicationFa
         }
 
         const string webhookSecret = "whsec_test_secret_123456";
-        var mockHandler = new MockRazorpayHttpHandler();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var mockHandler = new MockRazorpayHttpHandler(suffix);
 
         using var configuredFactory = _factory.WithWebHostBuilder(builder =>
         {
@@ -60,7 +61,6 @@ public sealed class PaymentsAndWebhooksTests : IClassFixture<ApiWebApplicationFa
             });
         });
 
-        var suffix = Guid.NewGuid().ToString("N")[..8];
         using var client = configuredFactory.CreateClient();
 
         // 1. Verify unconfigured Razorpay instance rejects online payment explicitly without faking success.
@@ -208,7 +208,7 @@ public sealed class PaymentsAndWebhooksTests : IClassFixture<ApiWebApplicationFa
         }
 
         Assert.Equal(PaymentState.Pending, onlinePayment.Status);
-        Assert.Equal("order_mock_rzp_001", onlinePayment.ProviderOrderId);
+        Assert.Equal($"order_mock_{suffix}_001", onlinePayment.ProviderOrderId);
         Assert.NotNull(onlinePayment.Checkout);
         Assert.Equal("rzp_test_sandbox123", onlinePayment.Checkout!.KeyId);
         Assert.Equal(Convert.ToInt64(order2.TotalAmount * 100m), onlinePayment.Checkout.AmountSubunits);
@@ -424,7 +424,7 @@ public sealed class PaymentsAndWebhooksTests : IClassFixture<ApiWebApplicationFa
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    private sealed class MockRazorpayHttpHandler : HttpMessageHandler
+    private sealed class MockRazorpayHttpHandler(string suffix) : HttpMessageHandler
     {
         private int _refundSeq;
         public bool SeenOrderAuthHeader { get; private set; }
@@ -437,7 +437,7 @@ public sealed class PaymentsAndWebhooksTests : IClassFixture<ApiWebApplicationFa
                 SeenOrderAuthHeader = request.Headers.Authorization?.Scheme == "Basic";
                 var json = JsonSerializer.Serialize(new
                 {
-                    id = "order_mock_rzp_001",
+                    id = $"order_mock_{suffix}_001",
                     status = "created",
                     amount = 31500
                 });
@@ -452,7 +452,7 @@ public sealed class PaymentsAndWebhooksTests : IClassFixture<ApiWebApplicationFa
                 var seq = Interlocked.Increment(ref _refundSeq);
                 var json = JsonSerializer.Serialize(new
                 {
-                    id = $"rfnd_mock_{seq:D3}",
+                    id = $"rfnd_mock_{suffix}_{seq:D3}",
                     status = "processed"
                 });
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

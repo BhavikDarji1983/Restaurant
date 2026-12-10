@@ -56,17 +56,29 @@ export function DashboardPage() {
               Signed in as <strong>{user.fullName}</strong> ({user.email})
             </p>
           </div>
-          <button
-            type="button"
-            className="btn"
-            disabled={isLoggingOut}
-            onClick={() => {
-              setIsLoggingOut(true);
-              void logout().finally(() => setIsLoggingOut(false));
-            }}
-          >
-            {isLoggingOut ? 'Signing out...' : 'Sign Out'}
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {canManageStaff ? (
+              <>
+                <Link to="/reports" className="btn" style={{ textDecoration: 'none' }}>
+                  Reports & CSV
+                </Link>
+                <Link to="/settings" className="btn" style={{ textDecoration: 'none' }}>
+                  Settings & Branding
+                </Link>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="btn"
+              disabled={isLoggingOut}
+              onClick={() => {
+                setIsLoggingOut(true);
+                void logout().finally(() => setIsLoggingOut(false));
+              }}
+            >
+              {isLoggingOut ? 'Signing out...' : 'Sign Out'}
+            </button>
+          </div>
         </div>
 
         <div className="meta-grid">

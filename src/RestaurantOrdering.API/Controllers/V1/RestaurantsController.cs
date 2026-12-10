@@ -20,19 +20,25 @@ public sealed class RestaurantsController : ControllerBase
     private readonly IValidator<UpdateRestaurantSettingsRequest> _updateSettingsValidator;
     private readonly IValidator<CreateBranchRequest> _createBranchValidator;
     private readonly IValidator<UpdateBranchRequest> _updateBranchValidator;
+    private readonly IValidator<UpdateBranchHoursRequest> _updateHoursValidator;
+    private readonly IValidator<UpdateTenantBrandingRequest> _updateBrandingValidator;
 
     public RestaurantsController(
         IRestaurantManagementService restaurantService,
         IValidator<CreateRestaurantRequest> createRestaurantValidator,
         IValidator<UpdateRestaurantSettingsRequest> updateSettingsValidator,
         IValidator<CreateBranchRequest> createBranchValidator,
-        IValidator<UpdateBranchRequest> updateBranchValidator)
+        IValidator<UpdateBranchRequest> updateBranchValidator,
+        IValidator<UpdateBranchHoursRequest> updateHoursValidator,
+        IValidator<UpdateTenantBrandingRequest> updateBrandingValidator)
     {
         _restaurantService = restaurantService;
         _createRestaurantValidator = createRestaurantValidator;
         _updateSettingsValidator = updateSettingsValidator;
         _createBranchValidator = createBranchValidator;
         _updateBranchValidator = updateBranchValidator;
+        _updateHoursValidator = updateHoursValidator;
+        _updateBrandingValidator = updateBrandingValidator;
     }
 
     [HttpGet("restaurants")]
@@ -108,6 +114,70 @@ public sealed class RestaurantsController : ControllerBase
     {
         await _updateBranchValidator.ValidateAndThrowAppAsync(request, cancellationToken);
         var updated = await _restaurantService.UpdateBranchAsync(tenantId, branchId, request, cancellationToken);
+        return Ok(updated);
+    }
+
+    [HttpGet("branches/{branchId:guid}/hours")]
+    [ProducesResponseType(typeof(IReadOnlyList<BranchOperatingHoursDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<BranchOperatingHoursDto>>> GetBranchHours(
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _restaurantService.GetBranchHoursAsync(tenantId, branchId, cancellationToken));
+    }
+
+    [HttpPut("branches/{branchId:guid}/hours")]
+    [Authorize(Policy = AuthPolicies.BranchManagerOrOwner)]
+    [ProducesResponseType(typeof(IReadOnlyList<BranchOperatingHoursDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<BranchOperatingHoursDto>>> UpdateBranchHours(
+        Guid tenantId,
+        Guid branchId,
+        [FromBody] UpdateBranchHoursRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _updateHoursValidator.ValidateAndThrowAppAsync(request, cancellationToken);
+        return Ok(await _restaurantService.UpdateBranchHoursAsync(tenantId, branchId, request, cancellationToken));
+    }
+
+    [HttpGet("branding")]
+    [ProducesResponseType(typeof(TenantBrandingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TenantBrandingDto>> GetBranding(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _restaurantService.GetBrandingAsync(tenantId, cancellationToken));
+    }
+
+    [HttpPut("branding")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [ProducesResponseType(typeof(TenantBrandingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TenantBrandingDto>> UpdateBranding(
+        Guid tenantId,
+        [FromBody] UpdateTenantBrandingRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _updateBrandingValidator.ValidateAndThrowAppAsync(request, cancellationToken);
+        return Ok(await _restaurantService.UpdateBrandingAsync(tenantId, request, cancellationToken));
+    }
+
+    [HttpPost("branding/logo")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(TenantBrandingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TenantBrandingDto>> UploadBrandingLogo(
+        Guid tenantId,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        var updated = await _restaurantService.UploadBrandingLogoAsync(
+            tenantId,
+            stream,
+            file.FileName,
+            file.ContentType,
+            file.Length,
+            cancellationToken);
         return Ok(updated);
     }
 }

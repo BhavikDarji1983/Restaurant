@@ -29,11 +29,34 @@ public sealed class LocalFileImageStorageService : IImageStorageService
         _options = options.Value;
     }
 
-    public async Task<StoredImageResult> SaveMenuItemImageAsync(
+    public Task<StoredImageResult> SaveMenuItemImageAsync(
         Guid tenantId,
         Guid menuItemId,
         Stream content,
         string fileName,
+        string contentType,
+        long contentLength,
+        CancellationToken cancellationToken)
+    {
+        var relativeFolder = Path.Combine("menu-items", tenantId.ToString("N"), menuItemId.ToString("N"));
+        return SaveValidatedImageAsync(relativeFolder, content, contentType, contentLength, cancellationToken);
+    }
+
+    public Task<StoredImageResult> SaveTenantLogoAsync(
+        Guid tenantId,
+        Stream content,
+        string fileName,
+        string contentType,
+        long contentLength,
+        CancellationToken cancellationToken)
+    {
+        var relativeFolder = Path.Combine("tenant-logos", tenantId.ToString("N"));
+        return SaveValidatedImageAsync(relativeFolder, content, contentType, contentLength, cancellationToken);
+    }
+
+    private async Task<StoredImageResult> SaveValidatedImageAsync(
+        string relativeFolder,
+        Stream content,
         string contentType,
         long contentLength,
         CancellationToken cancellationToken)
@@ -55,7 +78,6 @@ public sealed class LocalFileImageStorageService : IImageStorageService
         }
 
         var rootFullPath = Path.GetFullPath(_options.RootDirectory);
-        var relativeFolder = Path.Combine("menu-items", tenantId.ToString("N"), menuItemId.ToString("N"));
         var targetFolder = Path.Combine(rootFullPath, relativeFolder);
         Directory.CreateDirectory(targetFolder);
 

@@ -102,3 +102,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Restrict cash capture (`POST .../orders/{orderId}/payments/cash`) to `StaffOrAbove` and refunds (`POST .../payments/{paymentId}/refund`) to `BranchManagerOrOwner`, enforcing cumulative `RefundedAmount <= Amount` invariants and broadcasting `OrderPaymentUpdated` over SignalR after commit.
 - **Consequences:** Additional providers (Stripe, PhonePe) can implement `IPaymentGateway` cleanly without changing order or controller flows; webhook replays and concurrent deliveries are safely deduplicated in PostgreSQL.
 - **Security/Performance Impact:** `KeySecret` and `WebhookSecret` never leave server configuration; filtered unique indexes on `(Provider, ProviderOrderId)`, `(Provider, ProviderPaymentId)`, `(Provider, ProviderEventId)`, and `(Provider, ProviderRefundId)` prevent duplicate financial mutations.
+
+## ADR-014 Phase 9 Reporting, CSV Export, Branch Operating Hours & Tenant Branding (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 9 adds branch/date-scoped order and revenue reporting, CSV export, per-branch 7-day operating hours, and tenant branding alongside tax/service-charge/currency settings management.
+- **Decision:**
+  1. Centralize order, tax, service charge, collected, refunded, net collected, outstanding unpaid, daily breakdown, branch breakdown, and top-item aggregations in `ReportMetricsCalculator` (`Domain`) so report logic is pure, deterministic, and unit-tested.
+  2. Enforce `AuthPolicies.BranchManagerOrOwner` and live branch scope in `ReportingService`: `TenantOwner`/`PlatformAdmin` can query all tenant branches or filter one branch; `BranchManager` is restricted strictly to active `BranchUserAssignments` in PostgreSQL.
+  3. Apply CSV formula-injection escaping (`=`, `+`, `-`, `@`, `\t`, `\r`) and RFC 4180 quoting in `ExportOrdersCsvAsync`.
+  4. Extend `Tenants` (`BrandDisplayName`, `PrimaryColorHex`, `LogoUrl`, `SupportEmail`, `SupportPhone`) and `RestaurantBranches` (`OperatingHoursJson` stored as PostgreSQL `jsonb`) via migration `20261210113419_AddTenantBrandingAndBranchHours`, sharing `LocalFileImageStorageService` image validation for tenant logo uploads.
+- **Consequences:** Financial summaries reconcile order gross totals with captured/refunded payments in a single server-side pass, and multi-branch managers cannot inspect unassigned branch metrics.
+- **Security/Performance Impact:** `ReportingService` uses flat `AsNoTracking()` projections over indexed `(TenantId, RestaurantBranchId, Status, PlacedAtUtc)` and `(OrderId, CreatedAtUtc)` columns to avoid N+1 queries.

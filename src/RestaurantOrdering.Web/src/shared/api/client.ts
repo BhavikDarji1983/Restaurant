@@ -65,7 +65,7 @@ async function performFetch(
   }
 }
 
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function executeAuthorizedRequest(path: string, options: RequestOptions = {}): Promise<Response> {
   const correlationId = generateCorrelationId();
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${API_BASE_URL}${normalizedPath}`;
@@ -106,11 +106,36 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     );
   }
 
+  return response;
+}
+
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await executeAuthorizedRequest(path, options);
+
   if (response.status === 204) {
     return undefined as T;
   }
 
   return (await response.json()) as T;
+}
+
+export async function apiFetchBlob(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const response = await executeAuthorizedRequest(path, {
+    ...options,
+    headers: {
+      Accept: 'text/csv, application/octet-stream, */*',
+      ...options.headers,
+    },
+  });
+
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename\*?=(?:UTF-8''|")?([^";]+)/i.exec(disposition);
+  const fileName = match?.[1] ? match[1].replace(/"/g, '').trim() : null;
+
+  return { blob: await response.blob(), fileName };
 }
 
 export function getApiBaseUrl(): string {

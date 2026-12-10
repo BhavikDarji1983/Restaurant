@@ -11,6 +11,7 @@ using RestaurantOrdering.Application.Features.Orders;
 using RestaurantOrdering.Application.Features.Payments;
 using RestaurantOrdering.Application.Features.PublicOrdering;
 using RestaurantOrdering.Application.Features.PublicSessions;
+using RestaurantOrdering.Application.Features.Reporting;
 using RestaurantOrdering.Application.Features.Restaurants;
 using RestaurantOrdering.Application.Features.Tables;
 using RestaurantOrdering.Application.Features.Tenants;
@@ -19,6 +20,7 @@ using RestaurantOrdering.Infrastructure.Menu;
 using RestaurantOrdering.Infrastructure.Ordering;
 using RestaurantOrdering.Infrastructure.Payments;
 using RestaurantOrdering.Infrastructure.Persistence;
+using RestaurantOrdering.Infrastructure.Reporting;
 using RestaurantOrdering.Infrastructure.Storage;
 using RestaurantOrdering.Infrastructure.Tables;
 using RestaurantOrdering.Infrastructure.Tenants;
@@ -90,6 +92,7 @@ public static class DependencyInjection
         services.AddScoped<IGuestPaymentService, PaymentService>();
         services.AddScoped<IBranchPaymentService, PaymentService>();
         services.AddScoped<IPaymentWebhookService, PaymentService>();
+        services.AddScoped<IReportingService, ReportingService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>(

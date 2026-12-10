@@ -2,6 +2,12 @@ using RestaurantOrdering.Domain.Common;
 
 namespace RestaurantOrdering.Domain.Tenants;
 
+public sealed record BranchDayHours(
+    DayOfWeek Day,
+    bool IsClosed,
+    string OpenTime,
+    string CloseTime);
+
 public sealed class RestaurantBranch : BaseEntity
 {
     public Guid TenantId { get; private set; }
@@ -9,6 +15,7 @@ public sealed class RestaurantBranch : BaseEntity
     public string Name { get; private set; } = string.Empty;
     public string Code { get; private set; } = string.Empty;
     public string TimeZoneId { get; private set; } = "UTC";
+    public string? OperatingHoursJson { get; private set; }
     public bool IsActive { get; private set; } = true;
 
     private RestaurantBranch()
@@ -58,5 +65,10 @@ public sealed class RestaurantBranch : BaseEntity
         Code = code.Trim().ToUpperInvariant();
         TimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId.Trim();
         IsActive = isActive;
+    }
+
+    public void SetOperatingHoursJson(string? operatingHoursJson)
+    {
+        OperatingHoursJson = string.IsNullOrWhiteSpace(operatingHoursJson) ? null : operatingHoursJson;
     }
 }
