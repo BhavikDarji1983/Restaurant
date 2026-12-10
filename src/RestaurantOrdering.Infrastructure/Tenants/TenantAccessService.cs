@@ -14,22 +14,25 @@ public sealed class TenantAccessService : ITenantAccessService
     private readonly AppDbContext _dbContext;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ICurrentUserService _currentUser;
+    private readonly ITenantScopeGuard _scopeGuard;
 
     public TenantAccessService(
         AppDbContext dbContext,
         UserManager<ApplicationUser> userManager,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        ITenantScopeGuard scopeGuard)
     {
         _dbContext = dbContext;
         _userManager = userManager;
         _currentUser = currentUser;
+        _scopeGuard = scopeGuard;
     }
 
     public async Task<IReadOnlyList<BranchSummaryDto>> GetTenantBranchesAsync(
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        await EnsureTenantAccessAsync(tenantId, cancellationToken);
+        await _scopeGuard.EnsureTenantAccessAsync(tenantId, cancellationToken);
 
         var query = _dbContext.RestaurantBranches
             .AsNoTracking()
@@ -60,7 +63,7 @@ public sealed class TenantAccessService : ITenantAccessService
         Guid branchId,
         CancellationToken cancellationToken)
     {
-        await EnsureBranchAccessAsync(tenantId, branchId, requireManagerOrAbove: true, cancellationToken);
+        await _scopeGuard.EnsureBranchAccessAsync(tenantId, branchId, requireManagerOrAbove: true, cancellationToken);
 
         var assignedUserIds = await _dbContext.BranchUserAssignments
             .AsNoTracking()
@@ -116,12 +119,7 @@ public sealed class TenantAccessService : ITenantAccessService
         CreateStaffUserRequest request,
         CancellationToken cancellationToken)
     {
-        await EnsureTenantAccessAsync(tenantId, cancellationToken);
-
-        if (!_currentUser.IsPlatformAdmin && !_currentUser.IsTenantOwner)
-        {
-            throw new ForbiddenException("Only tenant owners or platform admins can create staff users.");
-        }
+        await _scopeGuard.EnsureTenantOwnerAsync(tenantId, cancellationToken);
 
         var distinctBranchIds = request.BranchIds.Distinct().ToArray();
         if (distinctBranchIds.Length > 0)
@@ -200,12 +198,7 @@ public sealed class TenantAccessService : ITenantAccessService
         UpdateBranchAssignmentRequest request,
         CancellationToken cancellationToken)
     {
-        await EnsureTenantAccessAsync(tenantId, cancellationToken);
-
-        if (!_currentUser.IsPlatformAdmin && !_currentUser.IsTenantOwner)
-        {
-            throw new ForbiddenException("Only tenant owners or platform admins can manage branch assignments.");
-        }
+        await _scopeGuard.EnsureTenantOwnerAsync(tenantId, cancellationToken);
 
         var branchExists = await _dbContext.RestaurantBranches
             .AsNoTracking()
@@ -250,80 +243,5 @@ public sealed class TenantAccessService : ITenantAccessService
         }
 
         await _dbContext.SaveChangesAsync(cancellationToken);
-    }
-
-    private async Task EnsureTenantAccessAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        if (!_currentUser.IsAuthenticated || !_currentUser.UserId.HasValue)
-        {
-            throw new UnauthorizedAccessException("Authentication is required.");
-        }
-
-        var actor = await _dbContext.Users
-            .AsNoTracking()
-            .Where(u => u.Id == _currentUser.UserId.Value)
-            .Select(u => new { u.IsActive, u.TenantId })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (actor is null || !actor.IsActive)
-        {
-            throw new UnauthorizedAccessException("Authenticated user is no longer active.");
-        }
-
-        if (!_currentUser.IsPlatformAdmin && actor.TenantId != tenantId)
-        {
-            throw new ForbiddenException("Cross-tenant access is denied.");
-        }
-
-        var tenantActive = await _dbContext.Tenants
-            .AsNoTracking()
-            .AnyAsync(t => t.Id == tenantId && t.IsActive, cancellationToken);
-
-        if (!tenantActive)
-        {
-            throw new ForbiddenException("Tenant is inactive or unavailable.");
-        }
-    }
-
-    private async Task EnsureBranchAccessAsync(
-        Guid tenantId,
-        Guid branchId,
-        bool requireManagerOrAbove,
-        CancellationToken cancellationToken)
-    {
-        await EnsureTenantAccessAsync(tenantId, cancellationToken);
-
-        var branchExistsInTenant = await _dbContext.RestaurantBranches
-            .AsNoTracking()
-            .AnyAsync(b => b.Id == branchId && b.TenantId == tenantId && b.IsActive, cancellationToken);
-
-        if (!branchExistsInTenant)
-        {
-            throw new ForbiddenException("Branch is not accessible under this tenant.");
-        }
-
-        if (_currentUser.IsPlatformAdmin || _currentUser.IsTenantOwner)
-        {
-            return;
-        }
-
-        if (requireManagerOrAbove && !_currentUser.Roles.Contains(AppRoles.BranchManager))
-        {
-            throw new ForbiddenException("Manager or owner role is required.");
-        }
-
-        var isAssigned = await _dbContext.BranchUserAssignments
-            .AsNoTracking()
-            .AnyAsync(
-                a => a.UserId == _currentUser.UserId!.Value &&
-                     a.TenantId == tenantId &&
-                     a.RestaurantBranchId == branchId &&
-                     a.IsActive,
-                cancellationToken);
-
-        if (!isAssigned)
-        {
-            throw new ForbiddenException("Access to an unassigned branch is denied.");
-        }
     }
 }

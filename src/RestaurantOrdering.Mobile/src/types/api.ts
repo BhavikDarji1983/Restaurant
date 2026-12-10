@@ -69,3 +69,26 @@ export interface AuthResponseDto {
   refreshTokenExpiresAtUtc: string;
   user: CurrentUserDto;
 }
+
+export interface QrResolveResponseDto {
+  sessionToken: string;
+  sessionExpiresAtUtc: string;
+  restaurantName: string;
+  branchName: string;
+  tableNumber: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+}
+
+export interface GuestSessionInfoDto {
+  sessionId: string;
+  expiresAtUtc: string;
+  lastActivityAtUtc: string;
+  restaurantName: string;
+  branchName: string;
+  tableNumber: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+}

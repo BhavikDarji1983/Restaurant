@@ -4,8 +4,11 @@ import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { RegisterPage } from './features/auth/RegisterPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
+import { ScanQrPage } from './features/ordering/ScanQrPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
+import { TablesQrPage } from './features/tables/TablesQrPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -56,24 +59,38 @@ function AppShell() {
           <NavLink to="/" end>
             System Status
           </NavLink>
+          <NavLink to="/scan">Table QR</NavLink>
           {isAuthenticated ? (
             <NavLink to="/dashboard">
               Workspace ({user?.fullName ?? 'Account'})
             </NavLink>
           ) : (
-            <NavLink to="/login">Sign In</NavLink>
+            <>
+              <NavLink to="/register">Register Restaurant</NavLink>
+              <NavLink to="/login">Sign In</NavLink>
+            </>
           )}
         </nav>
       </header>
       <main className="app-main">
         <Routes>
           <Route path="/" element={<SystemStatusPage />} />
+          <Route path="/scan" element={<ScanQrPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route
             path="/dashboard"
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/branches/:branchId/tables"
+            element={
+              <ProtectedRoute>
+                <TablesQrPage />
               </ProtectedRoute>
             }
           />

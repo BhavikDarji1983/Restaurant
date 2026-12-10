@@ -25,6 +25,20 @@ export default function FoundationStatusScreen() {
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
+          <Text style={styles.title}>Customer Ordering</Text>
+          <Text style={styles.muted}>
+            Scan a table QR code to begin a dining session.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.button}
+            onPress={() => router.push('/scan')}
+          >
+            <Text style={styles.buttonText}>Scan Table QR Code</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.card}>
           <Text style={styles.title}>Staff & Kitchen Session</Text>
           {isInitializing ? (
             <Text style={styles.muted}>Restoring secure session...</Text>

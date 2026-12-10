@@ -62,6 +62,12 @@ public static class DbSeeder
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 
+        if (!await dbContext.RestaurantSettings.AnyAsync(s => s.RestaurantId == restaurant.Id, cancellationToken))
+        {
+            dbContext.RestaurantSettings.Add(new RestaurantSettings(tenant.Id, restaurant.Id));
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
         var mainBranch = await EnsureBranchAsync(
             dbContext,
             tenant.Id,

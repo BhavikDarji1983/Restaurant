@@ -37,3 +37,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Keep `Jwt:SigningKey` and `Seed:DevUserPassword` out of git (loaded from `dotnet user-secrets` or environment variables).
 - **Consequences:** Revoked staff branch assignments and deactivated users/tenants take effect immediately on protected endpoints; compromised refresh tokens trigger automatic family revocation.
 - **Security/Performance Impact:** Uses `AsNoTracking()` projections for user profile, branch, and staff lookups to avoid N+1 queries while adding a small indexed DB lookup for live branch-assignment verification.
+
+## ADR-008 Phase 3 Restaurant Onboarding, Hashed QR Tokens & Guest Sessions (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 3 introduces self-service restaurant onboarding, restaurant settings, dining areas, tables, QR code generation/export/revocation, and public customer sessions.
+- **Decision:**
+  1. Generate **256-bit high-entropy opaque tokens** (`RandomNumberGenerator.GetBytes(32)`, Base64Url) for both `QrCodeTokens` and `CustomerSessions`, persisting **only SHA-256 hashes** (`TokenHash` / `SessionTokenHash`) plus a non-sensitive `TokenHint` (first 6 chars) in PostgreSQL.
+  2. Return the raw QR token, scan URL, and `QRCoder` SVG markup at generation time; support printable `image/svg+xml` export via **rotate-and-export** (`POST .../qr-tokens/export-svg`) so raw tokens never need to be stored or retrieved from the database.
+  3. Validate active `QrCodeToken`, `RestaurantTable`, `RestaurantBranch`, `Restaurant`, and `Tenant` on **both** `/api/v1/public/qr/resolve` and `/api/v1/public/sessions/current`, so revoking a QR token or deactivating a table immediately invalidates active guest sessions.
+  4. Share `ITenantScopeGuard` across `TenantAccessService`, `RestaurantManagementService`, and `TableQrService` for uniform tenant/branch authorization.
+- **Consequences:** Compromised database backups do not leak usable QR or guest session tokens; rotating/revoking a table QR immediately cuts off stale sessions.
+- **Security/Performance Impact:** Minimal public DTO responses expose only restaurant/branch/table display metadata, currency, and tax/service rates; indexes on `TokenHash`, `SessionTokenHash`, and `(RestaurantBranchId, TableNumber)` keep lookups fast.

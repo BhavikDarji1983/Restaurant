@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../../shared/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import type { BranchSummaryDto, StaffMemberDto } from '../../shared/types/api';
@@ -107,7 +108,14 @@ export function DashboardPage() {
                   <div className="meta-item" key={branch.id}>
                     <div className="meta-label">{branch.code}</div>
                     <div className="meta-value">{branch.name}</div>
-                    <div style={{ marginTop: 8 }}>
+                    <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <Link
+                        to={`/branches/${branch.id}/tables`}
+                        className="btn"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
+                      >
+                        Tables & QR
+                      </Link>
                       {canManageStaff ? (
                         <button
                           type="button"

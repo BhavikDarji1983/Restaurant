@@ -3,9 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RestaurantOrdering.Application.Features.Auth;
+using RestaurantOrdering.Application.Features.Onboarding;
+using RestaurantOrdering.Application.Features.PublicSessions;
+using RestaurantOrdering.Application.Features.Restaurants;
+using RestaurantOrdering.Application.Features.Tables;
 using RestaurantOrdering.Application.Features.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
 using RestaurantOrdering.Infrastructure.Persistence;
+using RestaurantOrdering.Infrastructure.Tables;
 using RestaurantOrdering.Infrastructure.Tenants;
 
 namespace RestaurantOrdering.Infrastructure;
@@ -49,9 +54,16 @@ public static class DependencyInjection
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>();
 
+        services.Configure<QrOptions>(configuration.GetSection(QrOptions.SectionName));
+
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ITenantScopeGuard, TenantScopeGuard>();
         services.AddScoped<ITenantAccessService, TenantAccessService>();
+        services.AddScoped<IOnboardingService, OnboardingService>();
+        services.AddScoped<IRestaurantManagementService, RestaurantManagementService>();
+        services.AddScoped<ITableQrService, TableQrService>();
+        services.AddScoped<IPublicQrSessionService, PublicQrSessionService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>(

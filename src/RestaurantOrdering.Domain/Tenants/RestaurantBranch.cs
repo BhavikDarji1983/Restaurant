@@ -39,9 +39,24 @@ public sealed class RestaurantBranch : BaseEntity
 
         TenantId = tenantId;
         RestaurantId = restaurantId;
+        UpdateDetails(name, code, timeZoneId, true);
+    }
+
+    public void UpdateDetails(string name, string code, string timeZoneId, bool isActive)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new DomainException("invalid_branch_name", "Branch name is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new DomainException("invalid_branch_code", "Branch code is required.");
+        }
+
         Name = name.Trim();
         Code = code.Trim().ToUpperInvariant();
         TimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? "UTC" : timeZoneId.Trim();
-        IsActive = true;
+        IsActive = isActive;
     }
 }

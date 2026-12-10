@@ -94,3 +94,89 @@ export interface StaffMemberDto {
   roles: string[];
   assignedBranchIds: string[];
 }
+
+export interface RestaurantDto {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+}
+
+export interface RestaurantSettingsDto {
+  restaurantId: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+  allowGuestCancellationBeforeConfirm: boolean;
+  qrSessionExpiryMinutes: number;
+}
+
+export interface PagedResultDto<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface DiningAreaDto {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface RestaurantTableDto {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  diningAreaId: string | null;
+  diningAreaName: string | null;
+  tableNumber: string;
+  capacity: number;
+  isActive: boolean;
+  activeQrTokenCount: number;
+}
+
+export interface QrTokenSummaryDto {
+  id: string;
+  tableId: string;
+  tokenHint: string;
+  createdAtUtc: string;
+  expiresAtUtc: string | null;
+  revokedAtUtc: string | null;
+  revokedReason: string | null;
+  isActive: boolean;
+}
+
+export interface GeneratedQrTokenDto {
+  token: QrTokenSummaryDto;
+  rawToken: string;
+  scanUrl: string;
+  svgMarkup: string;
+}
+
+export interface QrResolveResponseDto {
+  sessionToken: string;
+  sessionExpiresAtUtc: string;
+  restaurantName: string;
+  branchName: string;
+  tableNumber: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+}
+
+export interface GuestSessionInfoDto {
+  sessionId: string;
+  expiresAtUtc: string;
+  lastActivityAtUtc: string;
+  restaurantName: string;
+  branchName: string;
+  tableNumber: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+}

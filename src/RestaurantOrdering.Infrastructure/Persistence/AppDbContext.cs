@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrdering.Domain.Common;
 using RestaurantOrdering.Domain.Identity;
+using RestaurantOrdering.Domain.Tables;
 using RestaurantOrdering.Domain.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
 
@@ -15,6 +16,11 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Restaurant> Restaurants => Set<Restaurant>();
     public DbSet<RestaurantBranch> RestaurantBranches => Set<RestaurantBranch>();
+    public DbSet<RestaurantSettings> RestaurantSettings => Set<RestaurantSettings>();
+    public DbSet<DiningArea> DiningAreas => Set<DiningArea>();
+    public DbSet<RestaurantTable> RestaurantTables => Set<RestaurantTable>();
+    public DbSet<QrCodeToken> QrCodeTokens => Set<QrCodeToken>();
+    public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
     public DbSet<BranchUserAssignment> BranchUserAssignments => Set<BranchUserAssignment>();
     public DbSet<UserRefreshToken> RefreshTokens => Set<UserRefreshToken>();
 

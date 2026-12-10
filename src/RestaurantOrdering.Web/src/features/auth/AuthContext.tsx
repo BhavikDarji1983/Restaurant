@@ -26,6 +26,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isInitializing: boolean;
   login: (email: string, password: string) => Promise<void>;
+  applyAuthSession: (response: AuthResponseDto) => void;
   logout: () => Promise<void>;
 }
 
@@ -172,9 +173,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: session !== null,
       isInitializing,
       login,
+      applyAuthSession: updateSession,
       logout,
     }),
-    [session, isInitializing, login, logout],
+    [session, isInitializing, login, updateSession, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
