@@ -22,18 +22,42 @@ services:
       context: .
       dockerfile: src/RestaurantOrdering.API/Dockerfile
     container_name: restaurant_ordering_api
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-restaurant_ordering};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Database__ApplyMigrationsOnStartup: ${APPLY_MIGRATIONS_ON_STARTUP:-true}
+      Seed__RunOnStartup: ${SEED_RUN_ON_STARTUP:-false}
       Seed__DevUserPassword: ${SEED_DEV_USER_PASSWORD:-}
       Cors__AllowedOrigins__0: ${WEB_ORIGIN:-http://localhost:5173}
-      Swagger__Enabled: ${SWAGGER_ENABLED:-true}
+      Qr__WebScanBaseUrl: ${WEB_ORIGIN:-http://localhost:5173}
+      Swagger__Enabled: ${SWAGGER_ENABLED:-false}
+      Payments__Razorpay__Enabled: ${RAZORPAY_ENABLED:-false}
+      Payments__Razorpay__KeyId: ${RAZORPAY_KEY_ID:-}
+      Payments__Razorpay__KeySecret: ${RAZORPAY_KEY_SECRET:-}
+      Payments__Razorpay__WebhookSecret: ${RAZORPAY_WEBHOOK_SECRET:-}
+    volumes:
+      - api_uploads:/app/uploads
     ports:
       - "${API_PORT:-5000}:8080"
 
+  web:
+    build:
+      context: src/RestaurantOrdering.Web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5000}
+    container_name: restaurant_ordering_web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-5173}:80"
+
 volumes:
   postgres_data:
+  api_uploads:

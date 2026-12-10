@@ -113,3 +113,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Extend `Tenants` (`BrandDisplayName`, `PrimaryColorHex`, `LogoUrl`, `SupportEmail`, `SupportPhone`) and `RestaurantBranches` (`OperatingHoursJson` stored as PostgreSQL `jsonb`) via migration `20261210113419_AddTenantBrandingAndBranchHours`, sharing `LocalFileImageStorageService` image validation for tenant logo uploads.
 - **Consequences:** Financial summaries reconcile order gross totals with captured/refunded payments in a single server-side pass, and multi-branch managers cannot inspect unassigned branch metrics.
 - **Security/Performance Impact:** `ReportingService` uses flat `AsNoTracking()` projections over indexed `(TenantId, RestaurantBranchId, Status, PlacedAtUtc)` and `(OrderId, CreatedAtUtc)` columns to avoid N+1 queries.
+
+## ADR-015 Phase 10 Security Hardening, Containerization & Operational Runbooks (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 10 finalizes production readiness, abuse protection, container hardening, backup/restore automation, and release documentation.
+- **Decision:**
+  1. Add `SecurityHeadersMiddleware` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`), `UseHsts()` outside Development, `UseForwardedHeaders()` (`X-Forwarded-For`, `X-Forwarded-Proto`), and `appsettings.Production.json` (`Swagger:Enabled=false`, `Seed:RunOnStartup=false`).
+  2. Configure ASP.NET Core IP-partitioned `FixedWindowRateLimiter` policies (`auth`, `public-ordering`, `webhook`) in `RateLimitingOptions` returning RFC 7807 `429 TooManyRequests` `ProblemDetails` with `Retry-After`.
+  3. Harden API and Web containers to run API as non-root `$APP_UID` with persistent `api_uploads` volume, add multi-stage `nginx:1.27-alpine` Web container in `docker-compose.yml`, and provide cross-platform `pg_dump` / `pg_restore` backup scripts with SHA-256 verification under `scripts/`.
+  4. Document production deployment (`docs/deployment-production.md`), Expo development builds (`docs/mobile-expo-notes.md`), and release gates (`docs/release-checklist.md`).
+- **Consequences:** Endpoints are protected against brute-force and framing attacks by default, reverse proxy client IPs flow cleanly into rate limiters, and operators have tested backup/restore/release procedures.
+- **Security/Performance Impact:** Rate limit configuration reloads dynamically via `IOptionsMonitor<RateLimitingOptions>` with minimal per-request overhead and deterministic test overrides.

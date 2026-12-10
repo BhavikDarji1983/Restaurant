@@ -2,6 +2,8 @@ using Asp.Versioning;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using RestaurantOrdering.API.Configuration;
 using RestaurantOrdering.Application.Common.Interfaces;
 using RestaurantOrdering.Application.Common.Validation;
 using RestaurantOrdering.Application.Features.Auth;
@@ -10,6 +12,7 @@ namespace RestaurantOrdering.API.Controllers.V1;
 
 [ApiController]
 [ApiVersion("1.0")]
+[EnableRateLimiting(RateLimitingPolicies.Auth)]
 [Route("api/v{version:apiVersion}/auth")]
 public sealed class AuthController : ControllerBase
 {

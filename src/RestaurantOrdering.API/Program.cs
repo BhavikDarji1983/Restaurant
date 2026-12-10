@@ -1,10 +1,15 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
@@ -189,14 +194,92 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
+
+builder.Services.Configure<RateLimitingOptions>(
+    builder.Configuration.GetSection(RateLimitingOptions.SectionName));
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+        }
+
+        context.HttpContext.Response.ContentType = "application/problem+json; charset=utf-8";
+        var problem = new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Title = "Too Many Requests",
+            Detail = "Rate limit exceeded. Please wait briefly before retrying.",
+            Type = "https://httpstatuses.com/429",
+            Instance = context.HttpContext.Request.Path
+        };
+        problem.Extensions["errorCode"] = "rate_limit_exceeded";
+        await context.HttpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+    };
+
+    static RateLimitPartition<string> BuildIpPartition(
+        HttpContext httpContext,
+        string policyKey,
+        Func<RateLimitingOptions, int> limitSelector)
+    {
+        var opts = httpContext.RequestServices
+            .GetRequiredService<IOptionsMonitor<RateLimitingOptions>>()
+            .CurrentValue;
+
+        if (!opts.Enabled)
+        {
+            return RateLimitPartition.GetNoLimiter("disabled");
+        }
+
+        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var permitLimit = Math.Max(1, limitSelector(opts));
+        var window = TimeSpan.FromSeconds(Math.Max(1, opts.WindowSeconds));
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"{policyKey}:{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = window,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    }
+
+    options.AddPolicy(RateLimitingPolicies.Auth, ctx =>
+        BuildIpPartition(ctx, RateLimitingPolicies.Auth, o => o.AuthPermitLimit));
+    options.AddPolicy(RateLimitingPolicies.PublicOrdering, ctx =>
+        BuildIpPartition(ctx, RateLimitingPolicies.PublicOrdering, o => o.PublicPermitLimit));
+    options.AddPolicy(RateLimitingPolicies.Webhook, ctx =>
+        BuildIpPartition(ctx, RateLimitingPolicies.Webhook, o => o.WebhookPermitLimit));
+});
+
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    using var migrationScope = app.Services.CreateScope();
+    var dbContext = migrationScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
 
 if (app.Configuration.GetValue<bool>("Seed:RunOnStartup"))
 {
     await DbSeeder.SeedAsync(app.Services, app.Configuration, app.Environment.IsDevelopment());
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging();
 
@@ -220,6 +303,7 @@ if (swaggerEnabled)
 
 if (!app.Environment.IsDevelopment())
 {
+    app.UseHsts();
     app.UseHttpsRedirection();
 }
 
@@ -233,6 +317,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseCors("ConfiguredOrigins");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

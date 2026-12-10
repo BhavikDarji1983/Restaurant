@@ -2,6 +2,8 @@ using System.Text;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using RestaurantOrdering.API.Configuration;
 using RestaurantOrdering.Application.Features.Payments;
 using RestaurantOrdering.Domain.Payments;
 
@@ -10,6 +12,7 @@ namespace RestaurantOrdering.API.Controllers.V1;
 [ApiController]
 [ApiVersion("1.0")]
 [AllowAnonymous]
+[EnableRateLimiting(RateLimitingPolicies.Webhook)]
 [Route("api/v{version:apiVersion}/webhooks/payments")]
 public sealed class PaymentWebhooksController : ControllerBase
 {
