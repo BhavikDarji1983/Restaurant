@@ -1,0 +1,12 @@
+# Backend Rules
+- Use supported ASP.NET Core LTS, nullable references, DTO contracts, thin controllers, application use cases, domain rules, and infrastructure adapters.
+- Add Swagger/OpenAPI, versioning, Problem Details, centralized exception handling, validation, correlation IDs, Serilog, and health checks.
+- Use async I/O and CancellationToken; avoid `.Result`/`.Wait()`. Use EF projections, pagination, no-tracking reads, and avoid N+1 queries.
+- Use ASP.NET Core Identity, short-lived JWTs, hashed/rotated refresh tokens, secure logout, role/resource policies. Tenant IDs supplied by clients are never proof of access.
+- Staff access is limited to assigned tenant/branch. Public guest endpoints return minimal information and use high-entropy tokens.
+- Recalculate prices, tax, fees, discounts, modifiers, and availability on server. Create orders/lines/history transactionally. Use idempotency keys and unique constraints. Snapshot order data.
+- Enforce allowed status transitions and actor permissions.
+- Payment provider adapters, verified signatures, idempotent webhooks, provider references, and safe failure/retry. Never store raw card data or trust client payment success.
+- Authorize SignalR group membership server-side; emit after durable changes; clients refresh after reconnect.
+- Never log passwords, JWTs, refresh tokens, payment secrets, or raw QR tokens.
+- Test domain rules, validators, PostgreSQL integration, tenant isolation, duplicate requests, transitions, and payment webhook idempotency.

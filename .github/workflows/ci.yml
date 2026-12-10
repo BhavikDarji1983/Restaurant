@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: restaurant_ordering_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore .NET dependencies
+        run: dotnet restore
+      - name: Build .NET solution
+        run: dotnet build --no-restore --configuration Release
+      - name: Run .NET unit and integration tests
+        env:
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=restaurant_ordering_test;Username=postgres;Password=ci_test_password
+        run: dotnet test --no-build --configuration Release --verbosity normal
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/RestaurantOrdering.Web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/RestaurantOrdering.Web/package-lock.json
+      - name: Install Web dependencies
+        run: npm ci
+      - name: Typecheck and build Web
+        run: npm run build
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/RestaurantOrdering.Mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/RestaurantOrdering.Mobile/package-lock.json
+      - name: Install Mobile dependencies
+        run: npm ci
+      - name: Typecheck Mobile
+        run: npm run typecheck

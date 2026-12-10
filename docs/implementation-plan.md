@@ -1,0 +1,46 @@
+# Implementation Plan
+## Phase 0: Repository review
+Inspect code/tooling, read docs, confirm MVP, architecture, dependencies, and risks. Do not overwrite existing work.
+
+## Phase 1: Foundation
+Create solution/projects, build settings, PostgreSQL + EF Core/Npgsql, migrations, Docker Compose, health checks, Serilog, Problem Details, Swagger, CI. Verify build and DB connection.
+
+## Phase 2: Identity/Tenant
+Identity, roles, tenant/branch assignments, JWT/refresh/logout, authorization policies, cross-tenant tests.
+
+## Phase 3: Restaurant/QR
+Onboarding, branches, areas, tables, secure QR generation/hash/revoke/export, QR resolve, customer session, token tests.
+
+## Phase 4: Menu
+Categories, items, variants, modifier groups, dietary/allergen data, availability, image-storage adapter, public menu APIs, tests.
+
+## Phase 5: Customer Ordering
+Typed clients, QR/deep link, menu/search, customization, cart, server price validation, guest session, web/mobile UX.
+
+## Phase 6: Order Core
+Idempotent submit, transactional order/lines/history, snapshots, state transitions, scoped retrieval, cancellation policy, integration tests.
+
+## Phase 7: Staff/Kitchen
+Web admin orders, staff mobile, kitchen workflow, authorized SignalR, reconnect/state refresh, tests.
+
+## Phase 8: Payments
+Provider abstraction, cash/manual support, configured Razorpay adapter, signature-verified idempotent webhook, transaction/refund foundations, sandbox documentation.
+
+## Phase 9: Reports/Settings
+Order/revenue metrics, branch/date filters, CSV export, tax/service charge/currency/hours, tenant branding, calculation tests.
+
+## Phase 10: Hardening/Release
+Security review, query/index tuning, all tests, Docker end-to-end, production config, backup/restore, deployment docs, README, release checklist.
+
+## Per-task protocol
+State goal/modules -> inspect files -> implement small cohesive change -> migration if needed -> tests -> build/run -> fix failures -> update docs/checklist -> report changed files, test outcomes, risks.
+
+## MVP
+Restaurant/branch, tables/QR, menu/modifiers, customer ordering, cart/order, staff/kitchen status, real-time updates, cash/manual payment and provider foundation, tenant isolation, PostgreSQL migrations, Docker local setup.
+
+Later: online payment/refunds, push, subscription billing, loyalty/coupons, advanced analytics, inventory, localization, offline staff operations.
+
+## Progress Checklist
+- [x] **Phase 0: Repository review** — Inspected workspace/toolchain, read all `docs/`, confirmed MVP scope, layout, and risks.
+- [x] **Phase 1: Foundation** — Created `RestaurantOrdering.sln`, `.NET 8` Clean Architecture projects, `AppDbContext` + `InitialFoundation` migration (`20261210051740_InitialFoundation` applied to local PostgreSQL 19 `restaurant_ordering`), Serilog + `X-Correlation-ID` + `ProblemDetails`, API versioning + Swagger, `/health/live` & `/health/ready` (`200 Healthy` verified against PostgreSQL), `Web` (Vite + TS + Router + TanStack Query) & `Mobile` (Expo + Router + TanStack Query), `docker-compose.yml`, GitHub Actions CI, unit tests (3/3 passing), and API integration tests (6/6 passing).
+- [ ] **Phase 2: Identity/Tenant**
