@@ -116,6 +116,20 @@ export function DashboardPage() {
                       >
                         Tables & QR
                       </Link>
+                      <Link
+                        to={`/restaurants/${branch.restaurantId}/menu`}
+                        className="btn"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
+                      >
+                        Menu Catalog
+                      </Link>
+                      <Link
+                        to={`/branches/${branch.id}/menu`}
+                        className="btn"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
+                      >
+                        Availability
+                      </Link>
                       {canManageStaff ? (
                         <button
                           type="button"

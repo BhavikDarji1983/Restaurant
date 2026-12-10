@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ import {
 } from '../src/types/api';
 
 export default function ScanTableQrScreen() {
+  const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const [manualToken, setManualToken] = useState('');
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -140,6 +142,13 @@ export default function ScanTableQrScreen() {
             <Text style={styles.rowText}>
               Currency: {activeSession.currencyCode} ({activeSession.taxRatePercent}% tax)
             </Text>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.button}
+              onPress={() => router.push('/menu')}
+            >
+              <Text style={styles.buttonText}>Browse Menu</Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               style={styles.secondaryButton}

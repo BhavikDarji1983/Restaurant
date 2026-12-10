@@ -48,3 +48,13 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Share `ITenantScopeGuard` across `TenantAccessService`, `RestaurantManagementService`, and `TableQrService` for uniform tenant/branch authorization.
 - **Consequences:** Compromised database backups do not leak usable QR or guest session tokens; rotating/revoking a table QR immediately cuts off stale sessions.
 - **Security/Performance Impact:** Minimal public DTO responses expose only restaurant/branch/table display metadata, currency, and tax/service rates; indexes on `TokenHash`, `SessionTokenHash`, and `(RestaurantBranchId, TableNumber)` keep lookups fast.
+
+## ADR-009 Phase 4 Menu Catalog, Branch Availability & Pluggable Image Storage (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 4 implements restaurant-level menu catalogs, item variants/modifiers, dietary/allergen metadata, branch-level availability/price overrides, image uploads, and public guest menu retrieval.
+- **Decision:**
+  1. Model menu definitions (`MenuCategories`, `MenuItems`, `MenuItemVariants`, `MenuItemModifierGroups`, `MenuItemModifiers`) at the **restaurant** scope and branch overrides (`MenuItemAvailability`: `IsAvailable`, `DailyStockLimit`, `BranchPriceOverride`, `UnavailableReason`) at the **branch** scope with a unique `(RestaurantBranchId, MenuItemId)` constraint.
+  2. Abstract image persistence behind `IImageStorageService` with an initial `LocalFileImageStorageService` adapter validating MIME types (`image/jpeg`, `image/png`, `image/webp`), enforcing a 5 MB limit, generating GUID filenames to eliminate path-traversal risks, and serving `/uploads` via `StaticFileOptions`.
+  3. Serve `/api/v1/public/menu` only for active `CustomerSessions` (re-validating QR token, table, branch, restaurant, and tenant status), batching variants, modifier groups, modifiers, and branch availability in flat queries to prevent N+1 database calls.
+- **Consequences:** Cloud object storage (S3/Azure Blob/GCS) can replace `LocalFileImageStorageService` without touching controllers or application code; multi-branch restaurants share one catalog while toggling availability or prices per branch.
+- **Security/Performance Impact:** Composite indexes on `(RestaurantId, MenuCategoryId, IsActive, SortOrder)`, `(MenuItemId, IsActive, SortOrder)`, and `(RestaurantBranchId, MenuItemId)` keep admin and guest menu queries fast.

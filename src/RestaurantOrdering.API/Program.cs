@@ -5,6 +5,7 @@ using Asp.Versioning.ApiExplorer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RestaurantOrdering.API.Configuration;
@@ -17,6 +18,7 @@ using RestaurantOrdering.Domain.Identity;
 using RestaurantOrdering.Infrastructure;
 using RestaurantOrdering.Infrastructure.Identity;
 using RestaurantOrdering.Infrastructure.Persistence;
+using RestaurantOrdering.Infrastructure.Storage;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -193,6 +195,15 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+
+var imageStorageOptions = app.Services.GetRequiredService<IOptions<ImageStorageOptions>>().Value;
+var uploadRoot = Path.GetFullPath(imageStorageOptions.RootDirectory);
+Directory.CreateDirectory(uploadRoot);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadRoot),
+    RequestPath = imageStorageOptions.PublicRequestPath
+});
 
 app.UseCors("ConfiguredOrigins");
 app.UseAuthentication();

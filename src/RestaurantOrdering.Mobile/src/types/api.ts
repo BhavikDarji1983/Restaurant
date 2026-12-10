@@ -92,3 +92,67 @@ export interface GuestSessionInfoDto {
   taxRatePercent: number;
   serviceChargePercent: number;
 }
+
+export interface MenuItemVariantDto {
+  id: string;
+  name: string;
+  price: number;
+  isDefault: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MenuItemModifierDto {
+  id: string;
+  name: string;
+  priceDelta: number;
+  isDefault: boolean;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface MenuItemModifierGroupDto {
+  id: string;
+  name: string;
+  isRequired: boolean;
+  minSelections: number;
+  maxSelections: number;
+  sortOrder: number;
+  isActive: boolean;
+  modifiers: MenuItemModifierDto[];
+}
+
+export interface PublicMenuItemDto {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  effectivePrice: number;
+  imageUrl: string | null;
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isGlutenFree: boolean;
+  isSpicy: boolean;
+  allergenInfo: string | null;
+  isAvailable: boolean;
+  unavailableReason: string | null;
+  variants: MenuItemVariantDto[];
+  modifierGroups: MenuItemModifierGroupDto[];
+}
+
+export interface PublicMenuCategoryDto {
+  id: string;
+  name: string;
+  description: string | null;
+  items: PublicMenuItemDto[];
+}
+
+export interface PublicMenuResponseDto {
+  restaurantName: string;
+  branchName: string;
+  tableNumber: string;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+  categories: PublicMenuCategoryDto[];
+}

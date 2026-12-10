@@ -32,9 +32,10 @@ async function performFetch(
   correlationId: string,
   accessToken: string | null,
 ): Promise<Response> {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     'X-Correlation-ID': correlationId,
     ...options.headers,
   };

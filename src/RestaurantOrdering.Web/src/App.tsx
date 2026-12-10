@@ -6,6 +6,8 @@ import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
+import { BranchAvailabilityPage } from './features/menu/BranchAvailabilityPage';
+import { MenuManagementPage } from './features/menu/MenuManagementPage';
 import { ScanQrPage } from './features/ordering/ScanQrPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
@@ -91,6 +93,22 @@ function AppShell() {
             element={
               <ProtectedRoute>
                 <TablesQrPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/branches/:branchId/menu"
+            element={
+              <ProtectedRoute>
+                <BranchAvailabilityPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/restaurants/:restaurantId/menu"
+            element={
+              <ProtectedRoute>
+                <MenuManagementPage />
               </ProtectedRoute>
             }
           />
