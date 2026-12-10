@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using RestaurantOrdering.Domain.Common;
 using RestaurantOrdering.Domain.Identity;
 using RestaurantOrdering.Domain.Menu;
+using RestaurantOrdering.Domain.Ordering;
 using RestaurantOrdering.Domain.Tables;
 using RestaurantOrdering.Domain.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
@@ -28,6 +29,10 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
     public DbSet<MenuItemModifierGroup> MenuItemModifierGroups => Set<MenuItemModifierGroup>();
     public DbSet<MenuItemModifier> MenuItemModifiers => Set<MenuItemModifier>();
     public DbSet<MenuItemAvailability> MenuItemAvailabilities => Set<MenuItemAvailability>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OrderItemModifier> OrderItemModifiers => Set<OrderItemModifier>();
+    public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
     public DbSet<BranchUserAssignment> BranchUserAssignments => Set<BranchUserAssignment>();
     public DbSet<UserRefreshToken> RefreshTokens => Set<UserRefreshToken>();
 

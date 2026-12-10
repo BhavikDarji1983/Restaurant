@@ -160,6 +160,13 @@ export default function ScanTableQrScreen() {
             <Pressable
               accessibilityRole="button"
               style={styles.secondaryButton}
+              onPress={() => router.push('/orders')}
+            >
+              <Text style={styles.secondaryButtonText}>My Table Orders</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.secondaryButton}
               onPress={() => void handleEndSession()}
             >
               <Text style={styles.secondaryButtonText}>Leave Table</Text>

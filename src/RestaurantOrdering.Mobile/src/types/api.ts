@@ -207,3 +207,95 @@ export interface ValidatedCartResponseDto {
   lines: ValidatedCartLineDto[];
   issues: ValidatedCartIssueDto[];
 }
+
+export type OrderStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'Preparing'
+  | 'Ready'
+  | 'Served'
+  | 'Completed'
+  | 'Rejected'
+  | 'Cancelled';
+
+export type OrderPaymentStatus =
+  | 'Unpaid'
+  | 'Pending'
+  | 'Paid'
+  | 'PartiallyRefunded'
+  | 'Refunded'
+  | 'Failed';
+
+export interface OrderSummaryDto {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  orderNumber: string;
+  tableNumber: string;
+  status: OrderStatus;
+  paymentStatus: OrderPaymentStatus;
+  currencyCode: string;
+  totalAmount: number;
+  itemCount: number;
+  placedAtUtc: string;
+}
+
+export interface OrderItemModifierDto {
+  id: string;
+  modifierId: string;
+  modifierName: string;
+  priceDelta: number;
+}
+
+export interface OrderItemDto {
+  id: string;
+  menuItemId: string;
+  variantId: string | null;
+  itemName: string;
+  variantName: string | null;
+  unitBasePrice: number;
+  modifiersUnitDelta: number;
+  unitEffectivePrice: number;
+  quantity: number;
+  lineTaxAmount: number;
+  lineTotal: number;
+  specialInstructions: string | null;
+  modifiers: OrderItemModifierDto[];
+}
+
+export interface OrderStatusHistoryDto {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  actorType: string;
+  actorDisplayName: string | null;
+  reason: string | null;
+  changedAtUtc: string;
+}
+
+export interface OrderDetailDto {
+  id: string;
+  tenantId: string;
+  restaurantId: string;
+  branchId: string;
+  tableId: string;
+  orderNumber: string;
+  tableNumber: string;
+  status: OrderStatus;
+  paymentStatus: OrderPaymentStatus;
+  currencyCode: string;
+  taxRatePercent: number;
+  serviceChargePercent: number;
+  subtotal: number;
+  discountAmount: number;
+  serviceChargeAmount: number;
+  taxAmount: number;
+  totalAmount: number;
+  customerNotes: string | null;
+  placedAtUtc: string;
+  confirmedAtUtc: string | null;
+  completedAtUtc: string | null;
+  cancelledAtUtc: string | null;
+  items: OrderItemDto[];
+  statusHistory: OrderStatusHistoryDto[];
+}

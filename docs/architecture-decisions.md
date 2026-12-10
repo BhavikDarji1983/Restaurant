@@ -69,3 +69,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Use React Context + `sessionStorage` on Web and Zustand (`useCartStore`) + `SecureStore` session token + Expo Router deep links (`restaurant-ordering://scan?token=...`) on Mobile.
 - **Consequences:** Client UIs stay responsive while totals, taxes, and availability remain strictly server-authoritative.
 - **Security/Performance Impact:** Batch-loads referenced menu items, availability, variants, and modifiers in flat queries with `AsNoTracking()` (no N+1 queries) and ignores unavailable/out-of-stock items while returning structured `Issues` for UI feedback.
+
+## ADR-011 Phase 6 Idempotent Order Core, Snapshots & State Machine (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 6 implements transactional order submission, historical line-item snapshots, idempotency, state transitions, and scoped retrieval.
+- **Decision:**
+  1. Enforce **idempotency** via `Idempotency-Key` + SHA-256 `RequestPayloadHash` with a unique PostgreSQL index on `(CustomerSessionId, IdempotencyKey)`. Identical retries replay the persisted `OrderDetailDto`; mismatched payloads with a reused key return `409 Conflict`; concurrent unique-constraint races roll back and replay cleanly.
+  2. Snapshot item names, variant names, base/effective prices, modifier names/deltas, tax, service charge, and table numbers on `Orders`, `OrderItems`, and `OrderItemModifiers` so later menu edits never alter historical orders.
+  3. Configure `ValueGeneratedNever()` on client-assigned `Guid` primary keys in `OrderConfigurations` so EF Core always inserts newly appended `OrderStatusHistory` / `OrderItem` child rows rather than treating non-empty GUIDs as existing rows.
+  4. Enforce allowed transitions and role permissions (`KitchenStaff`, `Staff`, `BranchManager`, `TenantOwner`, and guest cancellation policy) in `OrderStateMachine` and serialize enums as strings via `JsonStringEnumConverter`.
+- **Consequences:** Double-taps, network retries, and post-order menu updates remain safe and auditable.
+- **Security/Performance Impact:** Composite indexes on `(TenantId, RestaurantBranchId, Status, PlacedAtUtc)` and `(CustomerSessionId, PlacedAtUtc)` keep branch kitchen/staff queues and guest order tracking fast.

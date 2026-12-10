@@ -31,6 +31,7 @@ export default function RootLayout() {
             <Stack.Screen name="menu" options={{ title: 'Table Menu' }} />
             <Stack.Screen name="customize" options={{ title: 'Customize Item' }} />
             <Stack.Screen name="cart" options={{ title: 'Your Cart' }} />
+            <Stack.Screen name="orders" options={{ title: 'Table Orders' }} />
             <Stack.Screen name="login" options={{ title: 'Staff Sign In' }} />
           </Stack>
         </AuthProvider>

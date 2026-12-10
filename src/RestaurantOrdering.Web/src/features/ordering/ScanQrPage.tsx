@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import type {
   GuestSessionInfoDto,
+  OrderDetailDto,
+  OrderSummaryDto,
   PublicMenuItemDto,
   PublicMenuResponseDto,
   QrResolveResponseDto,
@@ -35,8 +37,16 @@ function saveGuestToken(token: string | null): void {
   }
 }
 
+function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `ord-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
 export function ScanQrPage() {
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const urlToken = searchParams.get('token') ?? '';
   const [manualToken, setManualToken] = useState(urlToken);
   const [sessionToken, setSessionToken] = useState<string | null>(() => readGuestToken());
@@ -49,9 +59,17 @@ export function ScanQrPage() {
   const [veganOnly, setVeganOnly] = useState(false);
   const [gfOnly, setGfOnly] = useState(false);
   const [customizingItem, setCustomizingItem] = useState<PublicMenuItemDto | null>(null);
+  const [customerNotes, setCustomerNotes] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const { items: cartItems, totalQuantity, addItem, updateQuantity, removeItem, clearCart } =
     useCart();
+
+  useEffect(() => {
+    setIdempotencyKey(createIdempotencyKey());
+  }, [cartItems, customerNotes]);
 
   useEffect(() => {
     if (!urlToken) {
@@ -148,6 +166,73 @@ export function ScanQrPage() {
         }),
       }),
     enabled: Boolean(sessionToken && currentSessionQuery.data && cartItems.length > 0),
+  });
+
+  const ordersQuery = useQuery({
+    queryKey: ['public', 'orders', sessionToken],
+    queryFn: () =>
+      apiFetch<OrderSummaryDto[]>('/api/v1/public/orders', {
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': sessionToken! },
+      }),
+    enabled: Boolean(sessionToken && currentSessionQuery.data),
+  });
+
+  const orderDetailQuery = useQuery({
+    queryKey: ['public', 'order', sessionToken, selectedOrderId],
+    queryFn: () =>
+      apiFetch<OrderDetailDto>(`/api/v1/public/orders/${selectedOrderId}`, {
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': sessionToken! },
+      }),
+    enabled: Boolean(sessionToken && selectedOrderId),
+  });
+
+  const placeOrderMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<OrderDetailDto>('/api/v1/public/orders', {
+        method: 'POST',
+        skipAuth: true,
+        headers: {
+          'X-Guest-Session-Token': sessionToken!,
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({
+          items: cartItems.map((line) => ({
+            menuItemId: line.menuItemId,
+            variantId: line.variantId,
+            modifierIds: line.modifierIds,
+            quantity: line.quantity,
+            specialInstructions: line.specialInstructions ?? null,
+          })),
+          customerNotes: customerNotes.trim() || null,
+        }),
+      }),
+    onSuccess: (created) => {
+      setOrderError(null);
+      setCustomerNotes('');
+      clearCart();
+      setSelectedOrderId(created.id);
+      void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
+      void queryClient.invalidateQueries({ queryKey: ['public', 'menu', sessionToken] });
+    },
+    onError: (err) => setOrderError(err.message),
+  });
+
+  const cancelOrderMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      apiFetch<OrderDetailDto>(`/api/v1/public/orders/${orderId}/cancel`, {
+        method: 'POST',
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': sessionToken! },
+        body: JSON.stringify({ reason: 'Cancelled by guest' }),
+      }),
+    onSuccess: (updated) => {
+      setOrderError(null);
+      void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
+      void queryClient.invalidateQueries({ queryKey: ['public', 'order', sessionToken, updated.id] });
+    },
+    onError: (err) => setOrderError(err.message),
   });
 
   const handleManualResolve = async (e: React.FormEvent) => {
@@ -363,9 +448,15 @@ export function ScanQrPage() {
               ) : null}
             </div>
 
+            {orderError ? (
+              <div role="alert" style={{ color: 'var(--color-error-text)', marginTop: 8 }}>
+                {orderError}
+              </div>
+            ) : null}
+
             {cartItems.length === 0 ? (
               <p style={{ color: 'var(--color-text-muted)', marginBottom: 0 }}>
-                Select items from the menu above to calculate server-confirmed totals.
+                Select items from the menu above to calculate server-confirmed totals and place an order.
               </p>
             ) : (
               <>
@@ -469,10 +560,119 @@ export function ScanQrPage() {
                         </div>
                       </div>
                     </div>
+
+                    <div style={{ marginTop: 12 }}>
+                      <label htmlFor="order-notes" style={{ display: 'block', fontWeight: 600, fontSize: '0.875rem', marginBottom: 4 }}>
+                        Order Notes (Optional)
+                      </label>
+                      <input
+                        id="order-notes"
+                        maxLength={500}
+                        placeholder="Kitchen instructions, cutlery request..."
+                        value={customerNotes}
+                        onChange={(e) => setCustomerNotes(e.target.value)}
+                        style={{ width: '100%', padding: '0.5rem', borderRadius: 6, border: '1px solid var(--color-border)' }}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={!cartValidationQuery.data.isValid || placeOrderMutation.isPending}
+                      style={{ marginTop: 12, width: '100%' }}
+                      onClick={() => placeOrderMutation.mutate()}
+                    >
+                      {placeOrderMutation.isPending ? 'Submitting Order...' : 'Place Order'}
+                    </button>
                   </div>
                 ) : null}
               </>
             )}
+          </div>
+
+          <div className="card" aria-labelledby="table-orders-heading">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h2 id="table-orders-heading" style={{ margin: 0, fontSize: '1.15rem' }}>
+                Table Orders
+              </h2>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: '0.35rem 0.75rem' }}
+                onClick={() => void ordersQuery.refetch()}
+              >
+                Refresh Status
+              </button>
+            </div>
+
+            {ordersQuery.isLoading ? (
+              <LoadingState title="Loading table orders..." />
+            ) : !ordersQuery.data || ordersQuery.data.length === 0 ? (
+              <p style={{ color: 'var(--color-text-muted)', marginBottom: 0 }}>
+                No orders placed in this table session yet.
+              </p>
+            ) : (
+              <div className="meta-grid">
+                {ordersQuery.data.map((order) => (
+                  <div className="meta-item" key={order.id}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong>{order.orderNumber}</strong>
+                      <span className="badge badge-warning">{order.status}</span>
+                    </div>
+                    <div style={{ fontSize: '0.9rem', marginTop: 6 }}>
+                      {order.itemCount} item(s) — {order.currencyCode} {order.totalAmount.toFixed(2)}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: '0.3rem 0.6rem', fontSize: '0.8rem' }}
+                        onClick={() => setSelectedOrderId(order.id)}
+                      >
+                        Track Details
+                      </button>
+                      {order.status === 'Pending' ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: '0.3rem 0.6rem', fontSize: '0.8rem', background: '#991b1b' }}
+                          onClick={() => {
+                            if (window.confirm(`Cancel order ${order.orderNumber}?`)) {
+                              cancelOrderMutation.mutate(order.id);
+                            }
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {selectedOrderId && orderDetailQuery.data ? (
+              <div className="meta-item" style={{ marginTop: 12 }}>
+                <strong>
+                  {orderDetailQuery.data.orderNumber} — Status: {orderDetailQuery.data.status}
+                </strong>
+                <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
+                  {orderDetailQuery.data.items.map((item) => (
+                    <li key={item.id}>
+                      {item.quantity}x {item.itemName}
+                      {item.variantName ? ` (${item.variantName})` : ''} —{' '}
+                      {orderDetailQuery.data.currencyCode} {item.lineTotal.toFixed(2)}
+                    </li>
+                  ))}
+                </ul>
+                <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+                  History:{' '}
+                  {orderDetailQuery.data.statusHistory
+                    .map((h) => `${h.toStatus} (${new Date(h.changedAtUtc).toLocaleTimeString()})`)
+                    .join(' → ')}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {customizingItem ? (

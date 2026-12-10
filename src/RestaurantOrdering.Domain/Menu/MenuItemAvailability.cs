@@ -59,4 +59,26 @@ public sealed class MenuItemAvailability : BaseEntity
             : null;
         UnavailableReason = string.IsNullOrWhiteSpace(unavailableReason) ? null : unavailableReason.Trim();
     }
+
+    public void DecrementStock(int quantity)
+    {
+        if (quantity <= 0)
+        {
+            throw new DomainException("invalid_quantity", "Quantity must be positive.");
+        }
+
+        if (!DailyStockLimit.HasValue)
+        {
+            return;
+        }
+
+        if (DailyStockLimit.Value < quantity)
+        {
+            throw new DomainException(
+                "insufficient_stock",
+                $"Only {DailyStockLimit.Value} remaining in branch stock.");
+        }
+
+        DailyStockLimit -= quantity;
+    }
 }
