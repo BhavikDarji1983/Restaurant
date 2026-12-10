@@ -299,3 +299,20 @@ export interface OrderDetailDto {
   items: OrderItemDto[];
   statusHistory: OrderStatusHistoryDto[];
 }
+
+export interface BranchSummaryDto {
+  id: string;
+  tenantId: string;
+  restaurantId: string;
+  name: string;
+  code: string;
+  timeZoneId: string;
+  isActive: boolean;
+}
+
+export interface PagedResultDto<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}

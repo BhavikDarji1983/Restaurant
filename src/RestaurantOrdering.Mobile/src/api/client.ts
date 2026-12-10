@@ -14,6 +14,10 @@ export function configureMobileAuthHandlers(handlers: MobileAuthHandlers | null)
   authHandlers = handlers;
 }
 
+export function getMobileAccessToken(): string | null {
+  return authHandlers?.getAccessToken() ?? null;
+}
+
 function generateCorrelationId(): string {
   return `${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
 }

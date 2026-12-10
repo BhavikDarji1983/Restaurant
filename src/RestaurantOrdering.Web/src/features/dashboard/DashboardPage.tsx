@@ -110,6 +110,20 @@ export function DashboardPage() {
                     <div className="meta-value">{branch.name}</div>
                     <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <Link
+                        to={`/branches/${branch.id}/orders`}
+                        className="btn"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
+                      >
+                        Orders Console
+                      </Link>
+                      <Link
+                        to={`/branches/${branch.id}/kitchen`}
+                        className="btn"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}
+                      >
+                        Kitchen Display
+                      </Link>
+                      <Link
                         to={`/branches/${branch.id}/tables`}
                         className="btn"
                         style={{ padding: '0.35rem 0.75rem', fontSize: '0.85rem', textDecoration: 'none' }}

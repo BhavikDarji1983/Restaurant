@@ -128,6 +128,11 @@ public interface IBranchOrderService
         Guid orderId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<OrderDetailDto>> GetKitchenQueueAsync(
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken cancellationToken);
+
     Task<OrderDetailDto> TransitionOrderStatusAsync(
         Guid tenantId,
         Guid branchId,

@@ -14,6 +14,10 @@ export function configureAuthHandlers(handlers: AuthHandlers | null): void {
   authHandlers = handlers;
 }
 
+export function getCurrentAccessToken(): string | null {
+  return authHandlers?.getAccessToken() ?? null;
+}
+
 function generateCorrelationId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().replace(/-/g, '');

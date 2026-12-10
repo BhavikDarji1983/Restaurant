@@ -10,11 +10,13 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RestaurantOrdering.API.Configuration;
+using RestaurantOrdering.API.Hubs;
 using RestaurantOrdering.API.Middleware;
 using RestaurantOrdering.API.Security;
 using RestaurantOrdering.Application;
 using RestaurantOrdering.Application.Common.Interfaces;
 using RestaurantOrdering.Application.Common.Security;
+using RestaurantOrdering.Application.Features.Orders;
 using RestaurantOrdering.Domain.Identity;
 using RestaurantOrdering.Infrastructure;
 using RestaurantOrdering.Infrastructure.Identity;
@@ -72,6 +74,20 @@ builder.Services
             NameClaimType = "sub",
             RoleClaimType = "role"
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/orders"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -128,6 +144,12 @@ builder.Services.AddControllers()
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+builder.Services.AddScoped<IOrderRealtimeNotifier, SignalROrderRealtimeNotifier>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
@@ -215,6 +237,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<OrderUpdatesHub>("/hubs/orders");
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

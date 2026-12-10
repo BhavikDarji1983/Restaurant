@@ -25,6 +25,7 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
     private readonly ICartValidationService _cartValidationService;
     private readonly ITenantScopeGuard _scopeGuard;
     private readonly ICurrentUserService _currentUser;
+    private readonly IOrderRealtimeNotifier _realtimeNotifier;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderService> _logger;
 
@@ -34,6 +35,7 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
         ICartValidationService cartValidationService,
         ITenantScopeGuard scopeGuard,
         ICurrentUserService currentUser,
+        IOrderRealtimeNotifier realtimeNotifier,
         TimeProvider timeProvider,
         ILogger<OrderService> logger)
     {
@@ -42,6 +44,7 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
         _cartValidationService = cartValidationService;
         _scopeGuard = scopeGuard;
         _currentUser = currentUser;
+        _realtimeNotifier = realtimeNotifier;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -207,7 +210,9 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
             order.TotalAmount,
             order.CurrencyCode);
 
-        return new SubmitOrderResult(MapToDetailDto(order), IsIdempotentReplay: false);
+        var dto = MapToDetailDto(order);
+        await _realtimeNotifier.NotifyOrderCreatedAsync(dto, context.Session.Id, cancellationToken);
+        return new SubmitOrderResult(dto, IsIdempotentReplay: false);
     }
 
     public async Task<IReadOnlyList<OrderSummaryDto>> GetSessionOrdersAsync(
@@ -292,7 +297,9 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Order {OrderId} cancelled by guest session {SessionId}", order.Id, context.Session.Id);
-        return MapToDetailDto(order);
+        var dto = MapToDetailDto(order);
+        await _realtimeNotifier.NotifyOrderStatusChangedAsync(dto, order.CustomerSessionId, cancellationToken);
+        return dto;
     }
 
     public async Task<PagedResultDto<OrderSummaryDto>> GetBranchOrdersAsync(
@@ -378,6 +385,26 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
         return MapToDetailDto(order);
     }
 
+    public async Task<IReadOnlyList<OrderDetailDto>> GetKitchenQueueAsync(
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken cancellationToken)
+    {
+        await _scopeGuard.EnsureBranchAccessAsync(tenantId, branchId, requireManagerOrAbove: false, cancellationToken);
+
+        var kitchenStatuses = new[] { OrderStatus.Confirmed, OrderStatus.Preparing, OrderStatus.Ready };
+
+        var orders = await LoadOrderDetailQuery()
+            .Where(o =>
+                o.TenantId == tenantId &&
+                o.RestaurantBranchId == branchId &&
+                kitchenStatuses.Contains(o.Status))
+            .OrderBy(o => o.PlacedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        return orders.Select(MapToDetailDto).ToList();
+    }
+
     public async Task<OrderDetailDto> TransitionOrderStatusAsync(
         Guid tenantId,
         Guid branchId,
@@ -415,7 +442,9 @@ public sealed class OrderService : IGuestOrderService, IBranchOrderService
             order.Status,
             _currentUser.UserId);
 
-        return MapToDetailDto(order);
+        var dto = MapToDetailDto(order);
+        await _realtimeNotifier.NotifyOrderStatusChangedAsync(dto, order.CustomerSessionId, cancellationToken);
+        return dto;
     }
 
     private IQueryable<Order> LoadOrderDetailQuery()

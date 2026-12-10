@@ -6,10 +6,12 @@ import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
+import { KitchenDisplayPage } from './features/kitchen/KitchenDisplayPage';
 import { BranchAvailabilityPage } from './features/menu/BranchAvailabilityPage';
 import { MenuManagementPage } from './features/menu/MenuManagementPage';
 import { CartProvider } from './features/ordering/CartContext';
 import { ScanQrPage } from './features/ordering/ScanQrPage';
+import { BranchOrdersPage } from './features/orders/BranchOrdersPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
 
@@ -86,6 +88,22 @@ function AppShell() {
             element={
               <ProtectedRoute>
                 <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/branches/:branchId/orders"
+            element={
+              <ProtectedRoute>
+                <BranchOrdersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/branches/:branchId/kitchen"
+            element={
+              <ProtectedRoute>
+                <KitchenDisplayPage />
               </ProtectedRoute>
             }
           />

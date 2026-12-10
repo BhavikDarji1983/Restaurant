@@ -65,6 +65,17 @@ public sealed class BranchOrdersController : ControllerBase
         return Ok(await _orderService.GetBranchOrderDetailAsync(tenantId, branchId, orderId, cancellationToken));
     }
 
+    [HttpGet("kitchen-queue")]
+    [Authorize(Policy = AuthPolicies.StaffOrAbove)]
+    [ProducesResponseType(typeof(IReadOnlyList<OrderDetailDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<OrderDetailDto>>> GetKitchenQueue(
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _orderService.GetKitchenQueueAsync(tenantId, branchId, cancellationToken));
+    }
+
     [HttpPost("{orderId:guid}/transition")]
     [Authorize(Policy = AuthPolicies.StaffOrAbove)]
     [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]

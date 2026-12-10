@@ -80,3 +80,14 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Enforce allowed transitions and role permissions (`KitchenStaff`, `Staff`, `BranchManager`, `TenantOwner`, and guest cancellation policy) in `OrderStateMachine` and serialize enums as strings via `JsonStringEnumConverter`.
 - **Consequences:** Double-taps, network retries, and post-order menu updates remain safe and auditable.
 - **Security/Performance Impact:** Composite indexes on `(TenantId, RestaurantBranchId, Status, PlacedAtUtc)` and `(CustomerSessionId, PlacedAtUtc)` keep branch kitchen/staff queues and guest order tracking fast.
+
+## ADR-012 Phase 7 Authorized SignalR & Reconnect State Sync (2026-12-10)
+- **Status:** Accepted.
+- **Context:** Phase 7 delivers real-time order and kitchen workflow updates to Web and Mobile clients over SignalR (`/hubs/orders`).
+- **Decision:**
+  1. Keep PostgreSQL as the source of truth (`ADR-005`): `OrderService` invokes `IOrderRealtimeNotifier` **only after** `SaveChangesAsync()` / `CommitAsync()` succeeds, and SignalR broadcast exceptions are logged without failing committed order mutations.
+  2. Authorize every SignalR group subscription server-side in `OrderUpdatesHub`: `JoinBranchGroup(tenantId, branchId)` validates JWT + active tenant/branch assignment via `ITenantScopeGuard`; `JoinGuestSessionGroup(rawSessionToken)` validates the hashed guest session via `IGuestSessionResolver`.
+  3. Support `?access_token=` on `/hubs/orders` in `JwtBearerEvents.OnMessageReceived` for browser WebSocket/SSE clients.
+  4. Configure `@microsoft/signalr` clients on both Web and Mobile with `withAutomaticReconnect()` and trigger TanStack Query invalidation inside `onreconnected` so missed updates during drops are reconciled from PostgreSQL.
+- **Consequences:** Cross-tenant and cross-branch eavesdropping over SignalR is blocked server-side, and clients recover cleanly from transient disconnects.
+- **Security/Performance Impact:** `GET .../orders/kitchen-queue` loads `Confirmed`, `Preparing`, and `Ready` orders with split queries in one round-trip for KDS timers.

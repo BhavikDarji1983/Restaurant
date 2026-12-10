@@ -56,6 +56,20 @@ export default function FoundationStatusScreen() {
               </Text>
               <Pressable
                 accessibilityRole="button"
+                style={styles.button}
+                onPress={() => router.push('/staff-orders')}
+              >
+                <Text style={styles.buttonText}>Staff Orders Console</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                onPress={() => router.push('/kitchen')}
+              >
+                <Text style={styles.buttonText}>Kitchen Display (KDS)</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 style={styles.secondaryButton}
                 onPress={() => void logout()}
               >

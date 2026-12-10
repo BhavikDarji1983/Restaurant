@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using RestaurantOrdering.Application.Common.Interfaces;
 using RestaurantOrdering.Application.Features.Auth;
 using RestaurantOrdering.Application.Features.Menu;
@@ -78,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<IBranchMenuAvailabilityService, BranchMenuAvailabilityService>();
         services.AddScoped<IPublicMenuService, PublicMenuService>();
         services.AddScoped<ICartValidationService, CartValidationService>();
+        services.TryAddScoped<IOrderRealtimeNotifier, NullOrderRealtimeNotifier>();
         services.AddScoped<IGuestOrderService, OrderService>();
         services.AddScoped<IBranchOrderService, OrderService>();
 

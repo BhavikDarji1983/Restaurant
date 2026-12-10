@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../src/api/client';
 import { loadGuestSessionToken } from '../src/auth/tokenStorage';
+import { useMobileGuestOrderHub } from '../src/realtime/useOrderHub';
 import type { OrderDetailDto, OrderSummaryDto } from '../src/types/api';
 
 export default function GuestOrdersScreen() {
@@ -21,6 +22,21 @@ export default function GuestOrdersScreen() {
   useEffect(() => {
     void loadGuestSessionToken().then(setSessionToken);
   }, []);
+
+  const realtimeStatus = useMobileGuestOrderHub({
+    sessionToken,
+    onOrderEvent: (evt) => {
+      void queryClient.invalidateQueries({ queryKey: ['mobile', 'orders', sessionToken] });
+      if (selectedOrderId === evt.orderId) {
+        void queryClient.invalidateQueries({
+          queryKey: ['mobile', 'order', sessionToken, evt.orderId],
+        });
+      }
+    },
+    onReconnect: () => {
+      void queryClient.invalidateQueries({ queryKey: ['mobile', 'orders', sessionToken] });
+    },
+  });
 
   const ordersQuery = useQuery({
     queryKey: ['mobile', 'orders', sessionToken],
@@ -62,7 +78,7 @@ export default function GuestOrdersScreen() {
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable style={styles.secondaryButton} onPress={() => void ordersQuery.refetch()}>
-          <Text style={styles.secondaryButtonText}>Refresh Order Status</Text>
+          <Text style={styles.secondaryButtonText}>Refresh Order Status ({realtimeStatus})</Text>
         </Pressable>
 
         {ordersQuery.isLoading ? (

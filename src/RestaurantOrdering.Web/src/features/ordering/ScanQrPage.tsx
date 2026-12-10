@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
+import { useGuestOrderHub } from '../../shared/realtime/useOrderHub';
 import type {
   GuestSessionInfoDto,
   OrderDetailDto,
@@ -176,6 +177,22 @@ export function ScanQrPage() {
         headers: { 'X-Guest-Session-Token': sessionToken! },
       }),
     enabled: Boolean(sessionToken && currentSessionQuery.data),
+  });
+
+  const guestRealtimeStatus = useGuestOrderHub({
+    sessionToken: currentSessionQuery.data ? sessionToken : null,
+    onOrderEvent: (evt) => {
+      void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
+      if (selectedOrderId === evt.orderId) {
+        void queryClient.invalidateQueries({ queryKey: ['public', 'order', sessionToken, evt.orderId] });
+      }
+    },
+    onReconnect: () => {
+      void queryClient.invalidateQueries({ queryKey: ['public', 'orders', sessionToken] });
+      if (selectedOrderId) {
+        void queryClient.invalidateQueries({ queryKey: ['public', 'order', sessionToken, selectedOrderId] });
+      }
+    },
   });
 
   const orderDetailQuery = useQuery({
@@ -593,7 +610,10 @@ export function ScanQrPage() {
           <div className="card" aria-labelledby="table-orders-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <h2 id="table-orders-heading" style={{ margin: 0, fontSize: '1.15rem' }}>
-                Table Orders
+                Table Orders{' '}
+                <span className={`badge ${guestRealtimeStatus === 'connected' ? 'badge-success' : 'badge-warning'}`}>
+                  {guestRealtimeStatus}
+                </span>
               </h2>
               <button
                 type="button"
