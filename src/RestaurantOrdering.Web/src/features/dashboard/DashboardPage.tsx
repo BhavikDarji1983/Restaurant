@@ -2,12 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../shared/api/client';
+import { BrandBadge } from '../../shared/components/BrandBadge';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
+import { useActiveBranding } from '../../shared/hooks/useActiveBranding';
 import type { BranchSummaryDto, StaffMemberDto } from '../../shared/types/api';
 import { useAuth } from '../auth/AuthContext';
 
 export function DashboardPage() {
   const { user, logout } = useAuth();
+  const branding = useActiveBranding();
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -48,13 +51,17 @@ export function DashboardPage() {
             gap: '1rem',
           }}
         >
-          <div>
-            <h1 id="dashboard-heading" style={{ margin: 0, fontSize: '1.35rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <BrandBadge
+              displayName={branding?.displayName || user.tenantName || 'Workspace & Tenant Access'}
+              logoUrl={branding?.logoUrl}
+              primaryColorHex={branding?.primaryColorHex}
+              subtitle={`Signed in as ${user.fullName} (${user.email})`}
+              size={52}
+            />
+            <h1 id="dashboard-heading" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
               Workspace & Tenant Access
             </h1>
-            <p style={{ margin: '0.25rem 0 0', color: 'var(--color-text-muted)' }}>
-              Signed in as <strong>{user.fullName}</strong> ({user.email})
-            </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {canManageStaff ? (

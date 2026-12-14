@@ -23,11 +23,29 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      floci-az:
+        image: floci/floci-az:latest
+        ports:
+          - 4577:4577
+        env:
+          FLOCI_AZ_TLS_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Wait for floci-az emulator
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4577/_floci/health; then
+              echo ""
+              echo "floci-az is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "floci-az did not respond on http://127.0.0.1:4577/_floci/health"
+          exit 1
       - name: Restore .NET dependencies
         run: dotnet restore
       - name: Build .NET solution
@@ -36,6 +54,8 @@ jobs:
         env:
           ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=restaurant_ordering_test;Username=postgres;Password=ci_test_password
           Jwt__SigningKey: ci-only-ephemeral-signing-key-32-chars-minimum
+          ImageStorage__AzureBlob__ConnectionString: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:4577/devstoreaccount1;QueueEndpoint=http://127.0.0.1:4577/devstoreaccount1-queue;TableEndpoint=http://127.0.0.1:4577/devstoreaccount1-table;
+          ImageStorage__AzureBlob__ContainerName: restaurant-images-ci
         run: dotnet test --no-build --configuration Release --verbosity normal
 
   web:

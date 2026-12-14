@@ -58,7 +58,10 @@ public sealed class PublicMenuService : IPublicMenuService
                 sessionContext.Settings?.CurrencyCode ?? "INR",
                 sessionContext.Settings?.TaxRatePercent ?? 0m,
                 sessionContext.Settings?.ServiceChargePercent ?? 0m,
-                []);
+                [],
+                sessionContext.Tenant.BrandDisplayName,
+                sessionContext.Tenant.LogoUrl,
+                sessionContext.Tenant.PrimaryColorHex);
         }
 
         var itemsQuery = _dbContext.MenuItems
@@ -199,6 +202,9 @@ public sealed class PublicMenuService : IPublicMenuService
             sessionContext.Settings?.CurrencyCode ?? "INR",
             sessionContext.Settings?.TaxRatePercent ?? 0m,
             sessionContext.Settings?.ServiceChargePercent ?? 0m,
-            publicCategories);
+            publicCategories,
+            sessionContext.Tenant.BrandDisplayName,
+            sessionContext.Tenant.LogoUrl,
+            sessionContext.Tenant.PrimaryColorHex);
     }
 }

@@ -91,7 +91,10 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
                     resolved.Table.TableNumber,
                     currencyCode,
                     taxRate,
-                    serviceCharge);
+                    serviceCharge,
+                    resolved.Tenant.BrandDisplayName,
+                    resolved.Tenant.LogoUrl,
+                    resolved.Tenant.PrimaryColorHex);
             }
         }
 
@@ -126,7 +129,10 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
             resolved.Table.TableNumber,
             currencyCode,
             taxRate,
-            serviceCharge);
+            serviceCharge,
+            resolved.Tenant.BrandDisplayName,
+            resolved.Tenant.LogoUrl,
+            resolved.Tenant.PrimaryColorHex);
     }
 
     public async Task<GuestSessionInfoDto> GetCurrentSessionAsync(
@@ -147,7 +153,10 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
             context.Table.TableNumber,
             context.Settings?.CurrencyCode ?? "INR",
             context.Settings?.TaxRatePercent ?? 0m,
-            context.Settings?.ServiceChargePercent ?? 0m);
+            context.Settings?.ServiceChargePercent ?? 0m,
+            context.Tenant.BrandDisplayName,
+            context.Tenant.LogoUrl,
+            context.Tenant.PrimaryColorHex);
     }
 
     public async Task CloseSessionAsync(string rawSessionToken, CancellationToken cancellationToken)

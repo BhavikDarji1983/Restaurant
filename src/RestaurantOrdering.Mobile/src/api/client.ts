@@ -105,3 +105,11 @@ export async function apiFetch<T>(path: string, init: MobileRequestInit = {}): P
 export function getApiBaseUrl(): string {
   return API_BASE_URL;
 }
+
+export function resolveAssetUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) {
+    return pathOrUrl;
+  }
+  const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return `${API_BASE_URL}${normalized}`;
+}

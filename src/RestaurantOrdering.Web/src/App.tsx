@@ -17,6 +17,8 @@ import { ReportsPage } from './features/reports/ReportsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
+import { BrandBadge } from './shared/components/BrandBadge';
+import { useActiveBranding } from './shared/hooks/useActiveBranding';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -51,6 +53,7 @@ function useOnlineStatus(): boolean {
 function AppShell() {
   const isOnline = useOnlineStatus();
   const { isAuthenticated, user } = useAuth();
+  const branding = useActiveBranding();
 
   return (
     <div className="app-shell">
@@ -61,7 +64,16 @@ function AppShell() {
       ) : null}
       <header className="app-header">
         <NavLink to="/" className="app-brand">
-          RestaurantOrdering SaaS
+          {branding ? (
+            <BrandBadge
+              displayName={branding.displayName}
+              logoUrl={branding.logoUrl}
+              primaryColorHex={branding.primaryColorHex}
+              size={34}
+            />
+          ) : (
+            'RestaurantOrdering SaaS'
+          )}
         </NavLink>
         <nav className="app-nav" aria-label="Primary navigation">
           <NavLink to="/" end>

@@ -124,3 +124,19 @@ Accepted. Persist business state before real-time notification. SignalR/push are
   4. Document production deployment (`docs/deployment-production.md`), Expo development builds (`docs/mobile-expo-notes.md`), and release gates (`docs/release-checklist.md`).
 - **Consequences:** Endpoints are protected against brute-force and framing attacks by default, reverse proxy client IPs flow cleanly into rate limiters, and operators have tested backup/restore/release procedures.
 - **Security/Performance Impact:** Rate limit configuration reloads dynamically via `IOptionsMonitor<RateLimitingOptions>` with minimal per-request overhead and deterministic test overrides.
+
+## ADR-016 Azure Blob Image Storage Adapter & `floci-az` CI Integration (2026-12-14)
+- **Status:** Accepted.
+- **Context:** Menu item images and tenant branding logos should work seamlessly on local disk for simple setups while supporting cloud object storage (`Azure.Storage.Blobs`) tested against the `floci/floci-az` Azure emulator in GitHub Actions CI.
+- **Decision:**
+  1. Refactor image size/MIME validation and key generation into `ImageValidationHelper` shared by `LocalFileImageStorageService` and the new `AzureBlobImageStorageService` (`ImageStorage:Provider = "Local" | "AzureBlob"`).
+  2. Configure `floci/floci-az:latest` (port `4577`, health endpoint `/_floci/health`) as a service container in `.github/workflows/ci.yml` and an optional `azure-emulator` profile in `docker-compose.yml`, passing the Azurite/Floci path-style `BlobEndpoint=http://127.0.0.1:4577/devstoreaccount1` connection string.
+  3. Add `resolveAssetUrl` in Web (`src/shared/api/client.ts`) so both relative `/uploads/...` paths and absolute `http(s)://...` blob/CDN URLs render cleanly.
+- **Consequences:** API controllers and domain/application layers stay storage-agnostic, and GitHub Actions validates real Azure SDK blob uploads, public blob reads, and blob deletion on every push/PR without Azure credentials.
+- **Security/Performance Impact:** `Provider=AzureBlob` fails fast on startup if `ImageStorage:AzureBlob:ConnectionString` is blank, and container initialization runs once lazily behind an async lock.
+
+## ADR-017 Upgrade Mobile Client to Expo SDK 58 (2026-12-14)
+- **Status:** Accepted.
+- **Context:** Current Expo Go mobile clients run Expo SDK 58, rejecting the initial Expo SDK 52 mobile configuration on device launch.
+- **Decision:** Upgrade `src/RestaurantOrdering.Mobile` to Expo SDK 58 (`expo@^58.1.3`, `react@19.3.0`, `react-native@0.88.2`, aligned `expo-*` / `react-native-*` packages, TypeScript `~6.0.3`, `@types/react@~19.3.0`) and remove the obsolete `newArchEnabled` field from `app.json` per the SDK 58 schema.
+- **Consequences:** Expo Go SDK 58 on Android/iOS loads the mobile client directly without compatibility mismatches; TypeScript strict checks (`tsc --noEmit`), `expo-doctor`, and Android bundle export remain verified.

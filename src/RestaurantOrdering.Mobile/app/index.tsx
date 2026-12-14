@@ -1,14 +1,80 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch, getApiBaseUrl } from '../src/api/client';
 import { useAuth } from '../src/auth/AuthContext';
-import type { HealthReportDto, SystemInfoDto } from '../src/types/api';
+import { loadGuestSessionToken } from '../src/auth/tokenStorage';
+import { BrandBanner } from '../src/components/BrandBanner';
+import type {
+  GuestSessionInfoDto,
+  HealthReportDto,
+  SystemInfoDto,
+  TenantBrandingDto,
+} from '../src/types/api';
 
 export default function FoundationStatusScreen() {
   const router = useRouter();
   const { user, isAuthenticated, isInitializing, logout } = useAuth();
+  const [guestToken, setGuestToken] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void loadGuestSessionToken().then((token) => {
+        if (active) {
+          setGuestToken(token);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const tenantId = isAuthenticated ? (user?.tenantId ?? '') : '';
+
+  const brandingQuery = useQuery({
+    queryKey: ['mobile', 'tenant', tenantId, 'branding'],
+    queryFn: () => apiFetch<TenantBrandingDto>(`/api/v1/tenants/${tenantId}/branding`),
+    enabled: Boolean(tenantId),
+    staleTime: 60_000,
+  });
+
+  const guestSessionQuery = useQuery({
+    queryKey: ['mobile', 'guest-session', guestToken],
+    queryFn: () =>
+      apiFetch<GuestSessionInfoDto>('/api/v1/public/sessions/current', {
+        skipAuth: true,
+        headers: { 'X-Guest-Session-Token': guestToken! },
+      }),
+    enabled: Boolean(!tenantId && guestToken),
+    retry: 0,
+  });
+
+  const activeBrand = tenantId
+    ? {
+        displayName:
+          brandingQuery.data?.brandDisplayName?.trim() ||
+          brandingQuery.data?.tenantName ||
+          user?.tenantName ||
+          'RestaurantOrdering',
+        logoUrl: brandingQuery.data?.logoUrl ?? null,
+        primaryColorHex: brandingQuery.data?.primaryColorHex ?? null,
+        subtitle:
+          brandingQuery.data?.supportEmail || brandingQuery.data?.supportPhone || null,
+      }
+    : guestSessionQuery.data
+      ? {
+          displayName:
+            guestSessionQuery.data.brandDisplayName?.trim() ||
+            guestSessionQuery.data.restaurantName,
+          logoUrl: guestSessionQuery.data.logoUrl ?? null,
+          primaryColorHex: guestSessionQuery.data.primaryColorHex ?? null,
+          subtitle: `${guestSessionQuery.data.branchName} · Table ${guestSessionQuery.data.tableNumber}`,
+        }
+      : null;
 
   const infoQuery = useQuery({
     queryKey: ['system', 'info'],
@@ -24,6 +90,18 @@ export default function FoundationStatusScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
+        {activeBrand ? (
+          <View style={styles.card}>
+            <BrandBanner
+              displayName={activeBrand.displayName}
+              logoUrl={activeBrand.logoUrl}
+              primaryColorHex={activeBrand.primaryColorHex}
+              subtitle={activeBrand.subtitle}
+              size={56}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.card}>
           <Text style={styles.title}>Customer Ordering</Text>
           <Text style={styles.muted}>

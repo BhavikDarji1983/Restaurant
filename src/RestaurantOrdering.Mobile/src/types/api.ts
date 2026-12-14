@@ -79,6 +79,9 @@ export interface QrResolveResponseDto {
   currencyCode: string;
   taxRatePercent: number;
   serviceChargePercent: number;
+  brandDisplayName?: string | null;
+  logoUrl?: string | null;
+  primaryColorHex?: string | null;
 }
 
 export interface GuestSessionInfoDto {
@@ -91,6 +94,9 @@ export interface GuestSessionInfoDto {
   currencyCode: string;
   taxRatePercent: number;
   serviceChargePercent: number;
+  brandDisplayName?: string | null;
+  logoUrl?: string | null;
+  primaryColorHex?: string | null;
 }
 
 export interface MenuItemVariantDto {
@@ -155,6 +161,9 @@ export interface PublicMenuResponseDto {
   taxRatePercent: number;
   serviceChargePercent: number;
   categories: PublicMenuCategoryDto[];
+  brandDisplayName?: string | null;
+  logoUrl?: string | null;
+  primaryColorHex?: string | null;
 }
 
 export interface CartLineRequest {
@@ -394,4 +403,15 @@ export interface PaymentDto {
   checkout: PaymentCheckoutPayloadDto | null;
   transactions: PaymentTransactionDto[];
   refunds: RefundDto[];
+}
+
+export interface TenantBrandingDto {
+  tenantId: string;
+  tenantName: string;
+  slug: string;
+  brandDisplayName: string | null;
+  primaryColorHex: string | null;
+  logoUrl: string | null;
+  supportEmail: string | null;
+  supportPhone: string | null;
 }

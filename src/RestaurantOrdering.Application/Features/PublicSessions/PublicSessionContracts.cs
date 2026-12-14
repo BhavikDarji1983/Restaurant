@@ -12,7 +12,10 @@ public sealed record QrResolveResponseDto(
     string TableNumber,
     string CurrencyCode,
     decimal TaxRatePercent,
-    decimal ServiceChargePercent);
+    decimal ServiceChargePercent,
+    string? BrandDisplayName = null,
+    string? LogoUrl = null,
+    string? PrimaryColorHex = null);
 
 public sealed record GuestSessionInfoDto(
     Guid SessionId,
@@ -23,7 +26,10 @@ public sealed record GuestSessionInfoDto(
     string TableNumber,
     string CurrencyCode,
     decimal TaxRatePercent,
-    decimal ServiceChargePercent);
+    decimal ServiceChargePercent,
+    string? BrandDisplayName = null,
+    string? LogoUrl = null,
+    string? PrimaryColorHex = null);
 
 public sealed class ResolveQrRequestValidator : AbstractValidator<ResolveQrRequest>
 {

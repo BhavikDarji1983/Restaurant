@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../src/api/client';
+import { BrandBanner } from '../src/components/BrandBanner';
 import {
   clearGuestSessionToken,
   loadGuestSessionToken,
@@ -143,10 +144,14 @@ export default function ScanTableQrScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {activeSession ? (
           <View style={styles.card}>
+            <BrandBanner
+              displayName={activeSession.brandDisplayName?.trim() || activeSession.restaurantName}
+              logoUrl={activeSession.logoUrl}
+              primaryColorHex={activeSession.primaryColorHex}
+              subtitle={`${activeSession.branchName} · Table ${activeSession.tableNumber}`}
+              size={48}
+            />
             <Text style={styles.successTitle}>Active Table Session</Text>
-            <Text style={styles.rowText}>Restaurant: {activeSession.restaurantName}</Text>
-            <Text style={styles.rowText}>Branch: {activeSession.branchName}</Text>
-            <Text style={styles.rowText}>Table: {activeSession.tableNumber}</Text>
             <Text style={styles.rowText}>
               Currency: {activeSession.currencyCode} ({activeSession.taxRatePercent}% tax)
             </Text>
