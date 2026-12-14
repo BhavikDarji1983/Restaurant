@@ -144,3 +144,11 @@ export async function apiFetchBlob(
 export function getApiBaseUrl(): string {
   return API_BASE_URL;
 }
+
+export function resolveAssetUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) {
+    return pathOrUrl;
+  }
+  const normalized = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return `${API_BASE_URL}${normalized}`;
+}

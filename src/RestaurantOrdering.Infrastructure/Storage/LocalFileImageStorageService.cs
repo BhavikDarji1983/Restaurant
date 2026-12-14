@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using RestaurantOrdering.Application.Common.Exceptions;
 using RestaurantOrdering.Application.Common.Interfaces;
 
 namespace RestaurantOrdering.Infrastructure.Storage;
@@ -7,21 +6,23 @@ namespace RestaurantOrdering.Infrastructure.Storage;
 public sealed class ImageStorageOptions
 {
     public const string SectionName = "ImageStorage";
+    public string Provider { get; init; } = "Local";
     public string RootDirectory { get; init; } = "uploads";
     public string PublicRequestPath { get; init; } = "/uploads";
     public long MaxFileSizeBytes { get; init; } = 5 * 1024 * 1024;
+    public AzureBlobStorageOptions AzureBlob { get; init; } = new();
+}
+
+public sealed class AzureBlobStorageOptions
+{
+    public string? ConnectionString { get; init; }
+    public string ContainerName { get; init; } = "restaurant-images";
+    public string? PublicBaseUrl { get; init; }
+    public bool CreateContainerIfNotExists { get; init; } = true;
 }
 
 public sealed class LocalFileImageStorageService : IImageStorageService
 {
-    private static readonly Dictionary<string, string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["image/jpeg"] = ".jpg",
-        ["image/jpg"] = ".jpg",
-        ["image/png"] = ".png",
-        ["image/webp"] = ".webp"
-    };
-
     private readonly ImageStorageOptions _options;
 
     public LocalFileImageStorageService(IOptions<ImageStorageOptions> options)
@@ -38,8 +39,9 @@ public sealed class LocalFileImageStorageService : IImageStorageService
         long contentLength,
         CancellationToken cancellationToken)
     {
-        var relativeFolder = Path.Combine("menu-items", tenantId.ToString("N"), menuItemId.ToString("N"));
-        return SaveValidatedImageAsync(relativeFolder, content, contentType, contentLength, cancellationToken);
+        var ext = ImageValidationHelper.ValidateAndGetExtension(contentType, contentLength, _options.MaxFileSizeBytes);
+        var storageKey = ImageValidationHelper.BuildMenuItemBlobKey(tenantId, menuItemId, ext);
+        return SaveToDiskAsync(storageKey, content, cancellationToken);
     }
 
     public Task<StoredImageResult> SaveTenantLogoAsync(
@@ -50,46 +52,32 @@ public sealed class LocalFileImageStorageService : IImageStorageService
         long contentLength,
         CancellationToken cancellationToken)
     {
-        var relativeFolder = Path.Combine("tenant-logos", tenantId.ToString("N"));
-        return SaveValidatedImageAsync(relativeFolder, content, contentType, contentLength, cancellationToken);
+        var ext = ImageValidationHelper.ValidateAndGetExtension(contentType, contentLength, _options.MaxFileSizeBytes);
+        var storageKey = ImageValidationHelper.BuildTenantLogoBlobKey(tenantId, ext);
+        return SaveToDiskAsync(storageKey, content, cancellationToken);
     }
 
-    private async Task<StoredImageResult> SaveValidatedImageAsync(
-        string relativeFolder,
+    private async Task<StoredImageResult> SaveToDiskAsync(
+        string storageKey,
         Stream content,
-        string contentType,
-        long contentLength,
         CancellationToken cancellationToken)
     {
-        if (contentLength <= 0 || contentLength > _options.MaxFileSizeBytes)
-        {
-            throw new AppValidationException(new Dictionary<string, string[]>
-            {
-                ["Image"] = [$"Image size must be between 1 byte and {_options.MaxFileSizeBytes / (1024 * 1024)} MB."]
-            });
-        }
-
-        if (!AllowedContentTypes.TryGetValue(contentType, out var safeExtension))
-        {
-            throw new AppValidationException(new Dictionary<string, string[]>
-            {
-                ["Image"] = ["Only JPEG, PNG, and WebP images are supported."]
-            });
-        }
-
         var rootFullPath = Path.GetFullPath(_options.RootDirectory);
-        var targetFolder = Path.Combine(rootFullPath, relativeFolder);
-        Directory.CreateDirectory(targetFolder);
+        var relativeOsPath = storageKey.Replace('/', Path.DirectorySeparatorChar);
+        var fullFilePath = Path.GetFullPath(Path.Combine(rootFullPath, relativeOsPath));
 
-        var safeFileName = $"{Guid.NewGuid():N}{safeExtension}";
-        var fullFilePath = Path.Combine(targetFolder, safeFileName);
+        if (!fullFilePath.StartsWith(rootFullPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Resolved image target path escapes storage root.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(fullFilePath)!);
 
         await using (var fileStream = new FileStream(fullFilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
         {
             await content.CopyToAsync(fileStream, cancellationToken);
         }
 
-        var storageKey = Path.Combine(relativeFolder, safeFileName).Replace('\\', '/');
         var prefix = _options.PublicRequestPath.TrimEnd('/');
         var publicUrl = $"{prefix}/{storageKey}";
 

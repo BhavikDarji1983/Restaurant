@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
+import { BrandBadge } from '../../shared/components/BrandBadge';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
+import { useActiveBranding } from '../../shared/hooks/useActiveBranding';
 import type { HealthReportDto, SystemInfoDto } from '../../shared/types/api';
 
 export function SystemStatusPage() {
+  const branding = useActiveBranding();
   const infoQuery = useQuery({
     queryKey: ['system', 'info'],
     queryFn: () => apiFetch<SystemInfoDto>('/api/v1/system/info'),
@@ -20,6 +23,18 @@ export function SystemStatusPage() {
 
   return (
     <section aria-labelledby="system-status-heading">
+      {branding ? (
+        <div className="card">
+          <BrandBadge
+            displayName={branding.displayName}
+            logoUrl={branding.logoUrl}
+            primaryColorHex={branding.primaryColorHex}
+            subtitle={branding.subtitle}
+            size={56}
+          />
+        </div>
+      ) : null}
+
       <div className="card">
         <div
           style={{

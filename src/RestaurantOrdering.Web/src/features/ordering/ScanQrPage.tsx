@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
+import { apiFetch, resolveAssetUrl } from '../../shared/api/client';
+import { BrandBadge } from '../../shared/components/BrandBadge';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import { useGuestOrderHub } from '../../shared/realtime/useOrderHub';
 import type {
@@ -35,6 +36,7 @@ function saveGuestToken(token: string | null): void {
     } else {
       sessionStorage.setItem(GUEST_SESSION_KEY, token);
     }
+    window.dispatchEvent(new Event('ro-guest-session-changed'));
   } catch {
     // Ignore restricted storage errors.
   }
@@ -364,11 +366,17 @@ export function ScanQrPage() {
       ) : currentSessionQuery.data ? (
         <>
           <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <span className="badge badge-success">
-                {currentSessionQuery.data.restaurantName} — {currentSessionQuery.data.branchName} — Table{' '}
-                {currentSessionQuery.data.tableNumber}
-              </span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <BrandBadge
+                displayName={
+                  currentSessionQuery.data.brandDisplayName?.trim() ||
+                  currentSessionQuery.data.restaurantName
+                }
+                logoUrl={currentSessionQuery.data.logoUrl}
+                primaryColorHex={currentSessionQuery.data.primaryColorHex}
+                subtitle={`${currentSessionQuery.data.branchName} — Table ${currentSessionQuery.data.tableNumber}`}
+                size={48}
+              />
               <button
                 type="button"
                 className="btn"
@@ -437,7 +445,7 @@ export function ScanQrPage() {
                       <div className="meta-item" key={item.id}>
                         {item.imageUrl ? (
                           <img
-                            src={`${getApiBaseUrl()}${item.imageUrl}`}
+                            src={resolveAssetUrl(item.imageUrl)}
                             alt={item.name}
                             style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 6, marginBottom: 8 }}
                           />

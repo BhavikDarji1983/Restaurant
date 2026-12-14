@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../src/api/client';
 import { loadGuestSessionToken } from '../src/auth/tokenStorage';
+import { BrandBanner } from '../src/components/BrandBanner';
 import { useCartStore } from '../src/store/cartStore';
 import type { PublicMenuResponseDto } from '../src/types/api';
 
@@ -78,6 +79,19 @@ export default function GuestMenuScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {menuQuery.data ? (
+          <View style={styles.card}>
+            <BrandBanner
+              displayName={
+                menuQuery.data.brandDisplayName?.trim() || menuQuery.data.restaurantName
+              }
+              logoUrl={menuQuery.data.logoUrl}
+              primaryColorHex={menuQuery.data.primaryColorHex}
+              subtitle={`${menuQuery.data.branchName} · Table ${menuQuery.data.tableNumber}`}
+              size={44}
+            />
+          </View>
+        ) : null}
         <View style={styles.card}>
           <TextInput
             style={styles.input}

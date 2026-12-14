@@ -40,10 +40,23 @@ services:
       Payments__Razorpay__KeyId: ${RAZORPAY_KEY_ID:-}
       Payments__Razorpay__KeySecret: ${RAZORPAY_KEY_SECRET:-}
       Payments__Razorpay__WebhookSecret: ${RAZORPAY_WEBHOOK_SECRET:-}
+      ImageStorage__Provider: ${IMAGE_STORAGE_PROVIDER:-Local}
+      ImageStorage__AzureBlob__ConnectionString: ${AZURE_BLOB_CONNECTION_STRING:-}
+      ImageStorage__AzureBlob__ContainerName: ${AZURE_BLOB_CONTAINER_NAME:-restaurant-images}
     volumes:
       - api_uploads:/app/uploads
     ports:
       - "${API_PORT:-5000}:8080"
+
+  floci-az:
+    image: floci/floci-az:latest
+    container_name: restaurant_ordering_floci_az
+    profiles: ["azure-emulator"]
+    restart: unless-stopped
+    environment:
+      FLOCI_AZ_TLS_ENABLED: "false"
+    ports:
+      - "${FLOCI_AZ_PORT:-4577}:4577"
 
   web:
     build:

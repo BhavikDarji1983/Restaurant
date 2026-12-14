@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
+import { apiFetch, resolveAssetUrl } from '../../shared/api/client';
 import { ErrorState, LoadingState } from '../../shared/components/StateViews';
 import type {
   BranchOperatingHoursDto,
@@ -271,7 +271,7 @@ export function SettingsPage() {
           <div style={{ display: 'grid', gap: 10 }}>
             {brandingQuery.data?.logoUrl ? (
               <img
-                src={`${getApiBaseUrl()}${brandingQuery.data.logoUrl}`}
+                src={resolveAssetUrl(brandingQuery.data.logoUrl)}
                 alt="Tenant Logo"
                 style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--color-border)' }}
               />

@@ -28,9 +28,11 @@ Multi-tenant QR restaurant ordering SaaS sharing one versioned ASP.NET Core 8 We
 
 ## Quick Start
 1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` and `JWT_SIGNING_KEY` (min 32 chars).
-2. **Docker Compose (PostgreSQL + API + Web):**
+2. **Docker Compose (PostgreSQL + API + Web, plus optional `floci-az` Azure emulator):**
    ```bash
    docker compose up --build -d
+   # Optional local Azure Blob Storage emulator (floci-az on port 4577):
+   docker compose --profile azure-emulator up -d
    ```
 3. **Or run directly on host against PostgreSQL:**
    ```powershell

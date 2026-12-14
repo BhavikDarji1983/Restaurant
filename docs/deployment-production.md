@@ -28,7 +28,7 @@ dotnet tool run dotnet-ef database update \
 For single-node Docker Compose bring-up, `Database__ApplyMigrationsOnStartup=true` runs pending migrations cleanly on startup.
 
 ## Scaling & SignalR Note
-When scaling horizontally past one API replica, configure SignalR with a Redis backplane (`AddStackExchangeRedis`) or Azure SignalR Service and switch `IImageStorageService` to shared object storage (S3/Azure Blob/GCS) so uploaded images and live broadcasts reach all connected clients.
+When scaling horizontally past one API replica, configure SignalR with a Redis backplane (`AddStackExchangeRedis`) or Azure SignalR Service and switch `ImageStorage:Provider` from `Local` to `AzureBlob` (`ImageStorage__Provider=AzureBlob`, `ImageStorage__AzureBlob__ConnectionString`, `ImageStorage__AzureBlob__ContainerName`, optional `ImageStorage__AzureBlob__PublicBaseUrl`). CI validates `AzureBlobImageStorageService` end-to-end against `floci/floci-az` in `.github/workflows/ci.yml`.
 
 ## Health Probes & Rate Limiting
 - **Liveness:** `GET /health/live` (process health, zero DB dependency)

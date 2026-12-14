@@ -72,7 +72,17 @@ public static class DependencyInjection
         services.AddHttpClient("Razorpay");
 
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
-        services.AddSingleton<IImageStorageService, LocalFileImageStorageService>();
+
+        var imageProvider = configuration.GetValue<string>($"{ImageStorageOptions.SectionName}:Provider");
+        if (string.Equals(imageProvider, "AzureBlob", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IImageStorageService, AzureBlobImageStorageService>();
+        }
+        else
+        {
+            services.AddSingleton<IImageStorageService, LocalFileImageStorageService>();
+        }
+
         services.AddSingleton<IPaymentGateway, RazorpayPaymentGateway>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantScopeGuard, TenantScopeGuard>();

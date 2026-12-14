@@ -147,7 +147,7 @@ public sealed class ReportsAndSettingsTests : IClassFixture<ApiWebApplicationFac
             new CreateMenuItemRequest(cat!.Id, "Ramen Bowl", 200.00m))))
             .Content.ReadFromJsonAsync<MenuItemDetailDto>(JsonOptions);
 
-        var orderB1 = await SetupTableAndPlaceOrderAsync(client, tenantAId, branch1.Id, regA.AccessToken, "B1-T1", dish!.Id, $"rep-b1-{suffix}");
+        var orderB1 = await SetupTableAndPlaceOrderAsync(client, tenantAId, branch1.Id, regA.AccessToken, "B1-T1", dish!.Id, $"rep-b1-{suffix}", "Saffron Kitchen Co", "#1E40AF");
         var orderB2 = await SetupTableAndPlaceOrderAsync(client, tenantAId, branch2!.Id, regA.AccessToken, "B2-T1", dish.Id, $"rep-b2-{suffix}");
 
         // Subtotal 200 + 5% service (10) + 10% tax (20) = 230.00
@@ -237,7 +237,9 @@ public sealed class ReportsAndSettingsTests : IClassFixture<ApiWebApplicationFac
         string ownerToken,
         string tableNumber,
         Guid menuItemId,
-        string idempotencyKey)
+        string idempotencyKey,
+        string? expectedBrandName = null,
+        string? expectedPrimaryColor = null)
     {
         var table = await (await client.SendAsync(AuthRequest(
             HttpMethod.Post,
@@ -257,6 +259,16 @@ public sealed class ReportsAndSettingsTests : IClassFixture<ApiWebApplicationFac
             "/api/v1/public/qr/resolve",
             new ResolveQrRequest(qr!.RawToken)))
             .Content.ReadFromJsonAsync<QrResolveResponseDto>(JsonOptions);
+
+        if (expectedBrandName is not null)
+        {
+            Assert.Equal(expectedBrandName, guestSession!.BrandDisplayName);
+        }
+
+        if (expectedPrimaryColor is not null)
+        {
+            Assert.Equal(expectedPrimaryColor, guestSession!.PrimaryColorHex);
+        }
 
         using var submitReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/public/orders");
         submitReq.Headers.Add("X-Guest-Session-Token", guestSession!.SessionToken);

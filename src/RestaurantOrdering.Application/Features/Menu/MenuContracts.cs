@@ -203,7 +203,10 @@ public sealed record PublicMenuResponseDto(
     string CurrencyCode,
     decimal TaxRatePercent,
     decimal ServiceChargePercent,
-    IReadOnlyList<PublicMenuCategoryDto> Categories);
+    IReadOnlyList<PublicMenuCategoryDto> Categories,
+    string? BrandDisplayName = null,
+    string? LogoUrl = null,
+    string? PrimaryColorHex = null);
 
 public interface IMenuManagementService
 {

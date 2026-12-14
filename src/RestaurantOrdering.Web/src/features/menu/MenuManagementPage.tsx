@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { apiFetch, getApiBaseUrl } from '../../shared/api/client';
+import { apiFetch, resolveAssetUrl } from '../../shared/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import type {
   MenuCategoryDto,
@@ -427,7 +427,7 @@ export function MenuManagementPage() {
           <h2 style={{ marginTop: 0 }}>{itemDetailQuery.data.name} — Details & Modifiers</h2>
           {itemDetailQuery.data.imageUrl ? (
             <img
-              src={`${getApiBaseUrl()}${itemDetailQuery.data.imageUrl}`}
+              src={resolveAssetUrl(itemDetailQuery.data.imageUrl)}
               alt={itemDetailQuery.data.name}
               style={{ maxWidth: 220, borderRadius: 8, marginBottom: 12 }}
             />
