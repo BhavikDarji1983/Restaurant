@@ -27,6 +27,7 @@ interface AuthContextValue {
   isInitializing: boolean;
   login: (email: string, password: string) => Promise<void>;
   applyAuthSession: (response: AuthResponseDto) => void;
+  updateUserProfile: (profile: CurrentUserDto) => void;
   logout: () => Promise<void>;
 }
 
@@ -167,6 +168,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [updateSession]);
 
+  const updateUserProfile = useCallback(
+    (profile: CurrentUserDto) => {
+      if (!sessionRef.current) {
+        return;
+      }
+      updateSession({ ...sessionRef.current, user: profile });
+    },
+    [updateSession],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
@@ -174,9 +185,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       login,
       applyAuthSession: updateSession,
+      updateUserProfile,
       logout,
     }),
-    [session, isInitializing, login, updateSession, logout],
+    [session, isInitializing, login, updateSession, updateUserProfile, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

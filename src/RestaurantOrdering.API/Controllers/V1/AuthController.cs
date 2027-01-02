@@ -21,19 +21,22 @@ public sealed class AuthController : ControllerBase
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<RefreshTokenRequest> _refreshValidator;
     private readonly IValidator<LogoutRequest> _logoutValidator;
+    private readonly IValidator<UpdateProfileRequest> _updateProfileValidator;
 
     public AuthController(
         IAuthService authService,
         ICurrentUserService currentUser,
         IValidator<LoginRequest> loginValidator,
         IValidator<RefreshTokenRequest> refreshValidator,
-        IValidator<LogoutRequest> logoutValidator)
+        IValidator<LogoutRequest> logoutValidator,
+        IValidator<UpdateProfileRequest> updateProfileValidator)
     {
         _authService = authService;
         _currentUser = currentUser;
         _loginValidator = loginValidator;
         _refreshValidator = refreshValidator;
         _logoutValidator = logoutValidator;
+        _updateProfileValidator = updateProfileValidator;
     }
 
     [HttpPost("login")]
@@ -92,5 +95,22 @@ public sealed class AuthController : ControllerBase
 
         var profile = await _authService.GetCurrentUserAsync(userId, cancellationToken);
         return Ok(profile);
+    }
+
+    [HttpPut("me")]
+    [Authorize]
+    [ProducesResponseType(typeof(CurrentUserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<CurrentUserDto>> UpdateProfile(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _updateProfileValidator.ValidateAndThrowAppAsync(request, cancellationToken);
+        var userId = _currentUser.UserId
+            ?? throw new UnauthorizedAccessException("Authenticated user ID is missing.");
+
+        var updated = await _authService.UpdateProfileAsync(userId, request, cancellationToken);
+        return Ok(updated);
     }
 }

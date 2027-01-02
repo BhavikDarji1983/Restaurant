@@ -17,6 +17,7 @@ using RestaurantOrdering.Application.Features.Tables;
 using RestaurantOrdering.Application.Features.Tenants;
 using RestaurantOrdering.Infrastructure.Identity;
 using RestaurantOrdering.Infrastructure.Menu;
+using RestaurantOrdering.Infrastructure.Menu.Import;
 using RestaurantOrdering.Infrastructure.Ordering;
 using RestaurantOrdering.Infrastructure.Payments;
 using RestaurantOrdering.Infrastructure.Persistence;
@@ -68,8 +69,10 @@ public static class DependencyInjection
 
         services.Configure<QrOptions>(configuration.GetSection(QrOptions.SectionName));
         services.Configure<ImageStorageOptions>(configuration.GetSection(ImageStorageOptions.SectionName));
+        services.Configure<MenuImportOptions>(configuration.GetSection(MenuImportOptions.SectionName));
         services.Configure<RazorpayOptions>(configuration.GetSection(RazorpayOptions.SectionName));
         services.AddHttpClient("Razorpay");
+        services.AddHttpClient("MenuImportAi", client => client.Timeout = TimeSpan.FromSeconds(45));
 
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
@@ -77,10 +80,12 @@ public static class DependencyInjection
         if (string.Equals(imageProvider, "AzureBlob", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IImageStorageService, AzureBlobImageStorageService>();
+            services.AddSingleton<IBrochureAssetStorageService, AzureBlobBrochureAssetStorageService>();
         }
         else
         {
             services.AddSingleton<IImageStorageService, LocalFileImageStorageService>();
+            services.AddSingleton<IBrochureAssetStorageService, LocalFileBrochureAssetStorageService>();
         }
 
         services.AddSingleton<IPaymentGateway, RazorpayPaymentGateway>();
@@ -93,6 +98,13 @@ public static class DependencyInjection
         services.AddScoped<IGuestSessionResolver, GuestSessionResolver>();
         services.AddScoped<IPublicQrSessionService, PublicQrSessionService>();
         services.AddScoped<IMenuManagementService, MenuManagementService>();
+        services.AddScoped<MenuAiExtractionClient>();
+        services.AddScoped<IMenuImportFileParser, CsvMenuImportParser>();
+        services.AddScoped<IMenuImportFileParser, ExcelMenuImportParser>();
+        services.AddScoped<IMenuImportFileParser, PdfMenuImportParser>();
+        services.AddScoped<IMenuImportFileParser, ImageMenuImportParser>();
+        services.AddScoped<IMenuImportService, MenuImportService>();
+        services.AddScoped<IMenuBrochureService, MenuBrochureService>();
         services.AddScoped<IBranchMenuAvailabilityService, BranchMenuAvailabilityService>();
         services.AddScoped<IPublicMenuService, PublicMenuService>();
         services.AddScoped<ICartValidationService, CartValidationService>();

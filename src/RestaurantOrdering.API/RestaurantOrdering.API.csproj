@@ -22,4 +22,17 @@
     <ProjectReference Include="..\RestaurantOrdering.Infrastructure\RestaurantOrdering.Infrastructure.csproj" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <PublishToIisOnBuild Condition="'$(PublishToIisOnBuild)' == ''">false</PublishToIisOnBuild>
+    <IisPublishPath Condition="'$(IisPublishPath)' == ''">C:\inetpub\api-restaurantv1</IisPublishPath>
+  </PropertyGroup>
+
+  <!-- Opt-in local IIS auto-publish on build. Enable locally via -p:PublishToIisOnBuild=true or gitignored *.csproj.user -->
+  <Target Name="AutoPublishToLocalIis"
+          AfterTargets="Build"
+          Condition="'$(PublishToIisOnBuild)' == 'true' And '$(OS)' == 'Windows_NT' And '$(CI)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(_IsPublishing)' != 'true'">
+    <Message Importance="high" Text="Publishing RestaurantOrdering.API ($(Configuration)) to $(IisPublishPath)..." />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\publish-iis.ps1&quot; -OutputPath &quot;$(IisPublishPath)&quot; -Configuration &quot;$(Configuration)&quot; -NoBuild" />
+  </Target>
+
 </Project>

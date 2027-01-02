@@ -42,3 +42,24 @@ public sealed class LogoutRequestValidator : AbstractValidator<LogoutRequest>
             .When(x => !string.IsNullOrEmpty(x.RefreshToken));
     }
 }
+
+public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequest>
+{
+    public UpdateProfileRequestValidator()
+    {
+        RuleFor(x => x.FullName)
+            .NotEmpty()
+            .Must(name => !string.IsNullOrWhiteSpace(name))
+            .WithMessage("Display name is required.")
+            .MaximumLength(150);
+
+        RuleFor(x => x.FullName)
+            .Must(name => name.Trim().Length >= 2)
+            .WithMessage("Display name must be at least 2 characters.")
+            .When(x => !string.IsNullOrWhiteSpace(x.FullName));
+
+        RuleFor(x => x.PhoneNumber)
+            .MaximumLength(40)
+            .When(x => !string.IsNullOrEmpty(x.PhoneNumber));
+    }
+}

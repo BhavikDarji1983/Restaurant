@@ -165,3 +165,105 @@ body {
   margin-top: 0.25rem;
   word-break: break-word;
 }
+
+.app-nav {
+  flex-wrap: wrap;
+}
+
+.header-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.3rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  text-decoration: none;
+  color: var(--color-text);
+  max-width: 100%;
+}
+
+.header-user-pill:hover,
+.app-nav a.header-user-pill[aria-current='page'] {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+.header-user-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.header-user-name {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.header-user-email {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.role-badge-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.role-badge-compact {
+  padding: 0.12rem 0.45rem;
+  font-size: 0.7rem;
+}
+
+.role-platform-admin {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border-color: #d8b4fe;
+}
+
+.role-tenant-owner {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.role-branch-manager {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+
+.role-staff {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.role-kitchen-staff {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: #fdba74;
+}
+
+.role-default {
+  background: #f4f4f5;
+  color: #3f3f46;
+  border-color: #d4d4d8;
+}

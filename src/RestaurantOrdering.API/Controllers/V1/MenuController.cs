@@ -6,6 +6,7 @@ using RestaurantOrdering.Application.Common.Security;
 using RestaurantOrdering.Application.Common.Validation;
 using RestaurantOrdering.Application.Features.Menu;
 using RestaurantOrdering.Application.Features.Tables;
+using RestaurantOrdering.Domain.Tenants;
 
 namespace RestaurantOrdering.API.Controllers.V1;
 
@@ -16,6 +17,8 @@ namespace RestaurantOrdering.API.Controllers.V1;
 public sealed class MenuController : ControllerBase
 {
     private readonly IMenuManagementService _menuService;
+    private readonly IMenuImportService _importService;
+    private readonly IMenuBrochureService _brochureService;
     private readonly IValidator<CreateMenuCategoryRequest> _createCategoryValidator;
     private readonly IValidator<UpdateMenuCategoryRequest> _updateCategoryValidator;
     private readonly IValidator<CreateMenuItemRequest> _createItemValidator;
@@ -26,9 +29,14 @@ public sealed class MenuController : ControllerBase
     private readonly IValidator<UpdateModifierGroupRequest> _updateGroupValidator;
     private readonly IValidator<CreateModifierRequest> _createModifierValidator;
     private readonly IValidator<UpdateModifierRequest> _updateModifierValidator;
+    private readonly IValidator<ConfirmMenuImportRequest> _confirmImportValidator;
+    private readonly IValidator<SaveMenuBrochureRequest> _saveBrochureValidator;
+    private readonly IValidator<UpdateQrDisplayModeRequest> _qrDisplayModeValidator;
 
     public MenuController(
         IMenuManagementService menuService,
+        IMenuImportService importService,
+        IMenuBrochureService brochureService,
         IValidator<CreateMenuCategoryRequest> createCategoryValidator,
         IValidator<UpdateMenuCategoryRequest> updateCategoryValidator,
         IValidator<CreateMenuItemRequest> createItemValidator,
@@ -38,9 +46,14 @@ public sealed class MenuController : ControllerBase
         IValidator<CreateModifierGroupRequest> createGroupValidator,
         IValidator<UpdateModifierGroupRequest> updateGroupValidator,
         IValidator<CreateModifierRequest> createModifierValidator,
-        IValidator<UpdateModifierRequest> updateModifierValidator)
+        IValidator<UpdateModifierRequest> updateModifierValidator,
+        IValidator<ConfirmMenuImportRequest> confirmImportValidator,
+        IValidator<SaveMenuBrochureRequest> saveBrochureValidator,
+        IValidator<UpdateQrDisplayModeRequest> qrDisplayModeValidator)
     {
         _menuService = menuService;
+        _importService = importService;
+        _brochureService = brochureService;
         _createCategoryValidator = createCategoryValidator;
         _updateCategoryValidator = updateCategoryValidator;
         _createItemValidator = createItemValidator;
@@ -51,6 +64,9 @@ public sealed class MenuController : ControllerBase
         _updateGroupValidator = updateGroupValidator;
         _createModifierValidator = createModifierValidator;
         _updateModifierValidator = updateModifierValidator;
+        _confirmImportValidator = confirmImportValidator;
+        _saveBrochureValidator = saveBrochureValidator;
+        _qrDisplayModeValidator = qrDisplayModeValidator;
     }
 
     [HttpGet("categories")]
@@ -294,5 +310,120 @@ public sealed class MenuController : ControllerBase
     {
         await _updateModifierValidator.ValidateAndThrowAppAsync(request, cancellationToken);
         return Ok(await _menuService.UpdateModifierAsync(tenantId, restaurantId, groupId, modifierId, request, cancellationToken));
+    }
+
+    [HttpPost("import/preview")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [RequestSizeLimit(12 * 1024 * 1024)]
+    [ProducesResponseType(typeof(MenuImportPreviewResponseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuImportPreviewResponseDto>> PreviewImport(
+        Guid tenantId,
+        Guid restaurantId,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        var preview = await _importService.PreviewImportAsync(
+            tenantId,
+            restaurantId,
+            stream,
+            file.FileName,
+            file.ContentType,
+            file.Length,
+            cancellationToken);
+        return Ok(preview);
+    }
+
+    [HttpPost("import/confirm")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [ProducesResponseType(typeof(ConfirmMenuImportResultDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ConfirmMenuImportResultDto>> ConfirmImport(
+        Guid tenantId,
+        Guid restaurantId,
+        [FromBody] ConfirmMenuImportRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _confirmImportValidator.ValidateAndThrowAppAsync(request, cancellationToken);
+        return Ok(await _importService.ConfirmImportAsync(tenantId, restaurantId, request, cancellationToken));
+    }
+
+    [HttpGet("brochure")]
+    [ProducesResponseType(typeof(MenuBrochureDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuBrochureDto>> GetBrochure(
+        Guid tenantId,
+        Guid restaurantId,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _brochureService.GetBrochureAsync(tenantId, restaurantId, cancellationToken));
+    }
+
+    [HttpPut("brochure")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [ProducesResponseType(typeof(MenuBrochureDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuBrochureDto>> SaveBrochure(
+        Guid tenantId,
+        Guid restaurantId,
+        [FromBody] SaveMenuBrochureRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _saveBrochureValidator.ValidateAndThrowAppAsync(request, cancellationToken);
+        return Ok(await _brochureService.SaveDraftAsync(tenantId, restaurantId, request, cancellationToken));
+    }
+
+    [HttpPost("brochure/publish")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [ProducesResponseType(typeof(MenuBrochureDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuBrochureDto>> PublishBrochure(
+        Guid tenantId,
+        Guid restaurantId,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _brochureService.PublishAsync(tenantId, restaurantId, cancellationToken));
+    }
+
+    [HttpPost("brochure/asset")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [RequestSizeLimit(12 * 1024 * 1024)]
+    [ProducesResponseType(typeof(MenuBrochureDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuBrochureDto>> UploadBrochureAsset(
+        Guid tenantId,
+        Guid restaurantId,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        return Ok(await _brochureService.UploadAssetAsync(
+            tenantId,
+            restaurantId,
+            stream,
+            file.FileName,
+            file.ContentType,
+            file.Length,
+            cancellationToken));
+    }
+
+    [HttpDelete("brochure/asset")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [ProducesResponseType(typeof(MenuBrochureDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuBrochureDto>> DeleteBrochureAsset(
+        Guid tenantId,
+        Guid restaurantId,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _brochureService.DeleteAssetAsync(tenantId, restaurantId, cancellationToken));
+    }
+
+    [HttpPut("qr-display-mode")]
+    [Authorize(Policy = AuthPolicies.TenantOwnerOnly)]
+    [ProducesResponseType(typeof(MenuBrochureDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MenuBrochureDto>> UpdateQrDisplayMode(
+        Guid tenantId,
+        Guid restaurantId,
+        [FromBody] UpdateQrDisplayModeRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _qrDisplayModeValidator.ValidateAndThrowAppAsync(request, cancellationToken);
+        var mode = Enum.Parse<QrDisplayMode>(request.QrDisplayMode.Trim(), ignoreCase: true);
+        return Ok(await _brochureService.UpdateQrDisplayModeAsync(tenantId, restaurantId, mode, cancellationToken));
     }
 }

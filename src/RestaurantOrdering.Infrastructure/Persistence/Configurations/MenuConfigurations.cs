@@ -159,3 +159,38 @@ internal sealed class MenuItemAvailabilityConfiguration : IEntityTypeConfigurati
         builder.HasIndex(x => new { x.RestaurantBranchId, x.IsAvailable });
     }
 }
+
+internal sealed class MenuBrochureConfiguration : IEntityTypeConfiguration<MenuBrochure>
+{
+    public void Configure(EntityTypeBuilder<MenuBrochure> builder)
+    {
+        builder.ToTable("MenuBrochures");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Title).IsRequired().HasMaxLength(160);
+        builder.Property(x => x.Subtitle).HasMaxLength(300);
+        builder.Property(x => x.FooterText).HasMaxLength(500);
+        builder.Property(x => x.ThemeKey).IsRequired().HasMaxLength(40);
+        builder.Property(x => x.PrimaryColorHex).HasMaxLength(7);
+        builder.Property(x => x.AccentColorHex).HasMaxLength(7);
+        builder.Property(x => x.LayoutStyle).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.UploadedAssetUrl).HasMaxLength(500);
+        builder.Property(x => x.UploadedAssetContentType).HasMaxLength(100);
+        builder.Property(x => x.UploadedAssetFileName).HasMaxLength(255);
+        builder.Property(x => x.DraftSectionsJson).HasColumnType("jsonb");
+        builder.Property(x => x.PublishedSectionsJson).HasColumnType("jsonb");
+
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(x => x.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Restaurant>()
+            .WithMany()
+            .HasForeignKey(x => x.RestaurantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(x => x.RestaurantId).IsUnique();
+        builder.HasIndex(x => new { x.TenantId, x.IsPublished });
+    }
+}

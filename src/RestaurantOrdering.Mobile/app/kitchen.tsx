@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch } from '../src/api/client';
 import { useAuth } from '../src/auth/AuthContext';
+import { SignedInUserStrip } from '../src/components/RoleBadge';
 import { useMobileBranchOrderHub } from '../src/realtime/useOrderHub';
 import type { BranchSummaryDto, OrderDetailDto, OrderStatus } from '../src/types/api';
 
@@ -95,6 +96,13 @@ export default function KitchenScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
           <Text style={styles.title}>Kitchen Display ({realtimeStatus})</Text>
+          {user ? (
+            <SignedInUserStrip
+              fullName={user.fullName}
+              email={user.email}
+              roles={user.roles}
+            />
+          ) : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {branchesQuery.data?.map((branch) => (
               <Pressable

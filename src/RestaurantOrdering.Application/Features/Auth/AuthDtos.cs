@@ -19,7 +19,12 @@ public sealed record CurrentUserDto(
     Guid? TenantId,
     string? TenantName,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<AssignedBranchDto> AssignedBranches);
+    IReadOnlyList<AssignedBranchDto> AssignedBranches,
+    string? PhoneNumber = null);
+
+public sealed record UpdateProfileRequest(
+    string FullName,
+    string? PhoneNumber = null);
 
 public sealed record AuthResponseDto(
     string AccessToken,

@@ -13,11 +13,13 @@ import { CartProvider } from './features/ordering/CartContext';
 import { ScanQrPage } from './features/ordering/ScanQrPage';
 import { BranchOrdersPage } from './features/orders/BranchOrdersPage';
 import { BranchPaymentsPage } from './features/payments/BranchPaymentsPage';
+import { ProfilePage } from './features/profile/ProfilePage';
 import { ReportsPage } from './features/reports/ReportsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { SystemStatusPage } from './features/system/SystemStatusPage';
 import { TablesQrPage } from './features/tables/TablesQrPage';
 import { BrandBadge } from './shared/components/BrandBadge';
+import { RoleBadgeList } from './shared/components/RoleBadge';
 import { useActiveBranding } from './shared/hooks/useActiveBranding';
 
 const queryClient = new QueryClient({
@@ -80,10 +82,24 @@ function AppShell() {
             System Status
           </NavLink>
           <NavLink to="/scan">Table QR</NavLink>
-          {isAuthenticated ? (
-            <NavLink to="/dashboard">
-              Workspace ({user?.fullName ?? 'Account'})
-            </NavLink>
+          {isAuthenticated && user ? (
+            <>
+              <NavLink to="/dashboard">Workspace</NavLink>
+              <NavLink
+                to="/profile"
+                className="header-user-pill"
+                title={`Edit profile — ${user.fullName || user.email} (${user.email}) — Roles: ${user.roles.join(', ') || 'None'}`}
+              >
+                <span className="header-user-meta">
+                  <span className="header-user-name">{user.fullName?.trim() || user.email}</span>
+                  {user.fullName?.trim() &&
+                  user.fullName.trim().toLowerCase() !== user.email.trim().toLowerCase() ? (
+                    <span className="header-user-email">{user.email}</span>
+                  ) : null}
+                </span>
+                <RoleBadgeList roles={user.roles} compact />
+              </NavLink>
+            </>
           ) : (
             <>
               <NavLink to="/register">Register Restaurant</NavLink>
@@ -167,6 +183,14 @@ function AppShell() {
             element={
               <ProtectedRoute>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
               </ProtectedRoute>
             }
           />

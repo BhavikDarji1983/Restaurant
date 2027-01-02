@@ -1,22 +1,28 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../shared/api/client';
 import { BrandBadge } from '../../shared/components/BrandBadge';
+import { RoleBadgeList } from '../../shared/components/RoleBadge';
 import { EmptyState, ErrorState, LoadingState } from '../../shared/components/StateViews';
 import { useActiveBranding } from '../../shared/hooks/useActiveBranding';
 import type { BranchSummaryDto, StaffMemberDto } from '../../shared/types/api';
 import { useAuth } from '../auth/AuthContext';
+import { CreateStaffForm } from './CreateStaffForm';
 
 export function DashboardPage() {
   const { user, logout } = useAuth();
+  const queryClient = useQueryClient();
   const branding = useActiveBranding();
   const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+  const [showCreateStaff, setShowCreateStaff] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const canManageStaff =
     user?.roles.some((r) => r === 'TenantOwner' || r === 'BranchManager' || r === 'PlatformAdmin') ??
     false;
+  const canCreateStaff =
+    user?.roles.some((r) => r === 'TenantOwner' || r === 'PlatformAdmin') ?? false;
 
   const branchesQuery = useQuery({
     queryKey: ['tenant', user?.tenantId, 'branches'],
@@ -56,14 +62,23 @@ export function DashboardPage() {
               displayName={branding?.displayName || user.tenantName || 'Workspace & Tenant Access'}
               logoUrl={branding?.logoUrl}
               primaryColorHex={branding?.primaryColorHex}
-              subtitle={`Signed in as ${user.fullName} (${user.email})`}
+              subtitle={
+                user.fullName?.trim() &&
+                user.fullName.trim().toLowerCase() !== user.email.trim().toLowerCase()
+                  ? `Signed in as ${user.fullName} (${user.email})`
+                  : `Signed in as ${user.email}`
+              }
               size={52}
             />
+            <RoleBadgeList roles={user.roles} />
             <h1 id="dashboard-heading" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
               Workspace & Tenant Access
             </h1>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link to="/profile" className="btn" style={{ textDecoration: 'none' }}>
+              Edit Profile
+            </Link>
             {canManageStaff ? (
               <>
                 <Link to="/reports" className="btn" style={{ textDecoration: 'none' }}>
@@ -95,7 +110,9 @@ export function DashboardPage() {
           </div>
           <div className="meta-item">
             <div className="meta-label">Roles</div>
-            <div className="meta-value">{user.roles.join(', ') || 'None'}</div>
+            <div className="meta-value">
+              <RoleBadgeList roles={user.roles} />
+            </div>
           </div>
           <div className="meta-item">
             <div className="meta-label">Assigned Branches</div>
@@ -189,7 +206,44 @@ export function DashboardPage() {
 
           {canManageStaff && activeBranchId ? (
             <>
-              <h2 style={{ fontSize: '1.1rem', marginTop: '1.5rem' }}>Branch Staff</h2>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
+                  marginTop: '1.5rem',
+                  marginBottom: '0.5rem',
+                }}
+              >
+                <h2 style={{ fontSize: '1.1rem', margin: 0 }}>Branch Staff</h2>
+                {canCreateStaff ? (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem' }}
+                    onClick={() => setShowCreateStaff((prev) => !prev)}
+                  >
+                    {showCreateStaff ? 'Hide Form' : '+ Add Staff Member'}
+                  </button>
+                ) : null}
+              </div>
+
+              {canCreateStaff && showCreateStaff && branchesQuery.data ? (
+                <CreateStaffForm
+                  tenantId={user.tenantId}
+                  branches={branchesQuery.data}
+                  defaultBranchId={activeBranchId}
+                  onCancel={() => setShowCreateStaff(false)}
+                  onCreated={() => {
+                    void queryClient.invalidateQueries({
+                      queryKey: ['tenant', user.tenantId, 'branch'],
+                    });
+                  }}
+                />
+              ) : null}
+
               {staffQuery.isLoading ? (
                 <LoadingState title="Loading branch staff..." />
               ) : staffQuery.isError ? (
@@ -201,15 +255,21 @@ export function DashboardPage() {
               ) : !staffQuery.data || staffQuery.data.length === 0 ? (
                 <EmptyState
                   title="No Staff Assigned"
-                  description="No staff members are currently assigned to this branch."
+                  description={
+                    canCreateStaff
+                      ? 'Use "+ Add Staff Member" above to create a Branch Manager, Staff, or Kitchen Staff login.'
+                      : 'No staff members are currently assigned to this branch.'
+                  }
                 />
               ) : (
                 <div className="card">
                   <div className="meta-grid" style={{ marginTop: 0 }}>
                     {staffQuery.data.map((member) => (
                       <div className="meta-item" key={member.userId}>
-                        <div className="meta-label">{member.roles.join(', ')}</div>
-                        <div className="meta-value">{member.fullName}</div>
+                        <RoleBadgeList roles={member.roles} compact />
+                        <div className="meta-value" style={{ marginTop: 6 }}>
+                          {member.fullName}
+                        </div>
                         <div style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
                           {member.email}
                         </div>
