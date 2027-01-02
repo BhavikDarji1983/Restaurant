@@ -7,6 +7,7 @@ import { apiFetch, getApiBaseUrl } from '../src/api/client';
 import { useAuth } from '../src/auth/AuthContext';
 import { loadGuestSessionToken } from '../src/auth/tokenStorage';
 import { BrandBanner } from '../src/components/BrandBanner';
+import { RoleBadgeList } from '../src/components/RoleBadge';
 import type {
   GuestSessionInfoDto,
   HealthReportDto,
@@ -122,16 +123,28 @@ export default function FoundationStatusScreen() {
             <Text style={styles.muted}>Restoring secure session...</Text>
           ) : isAuthenticated && user ? (
             <>
-              <Text style={styles.successTitle}>Signed in: {user.fullName}</Text>
-              <Text style={styles.rowText}>Email: {user.email}</Text>
+              <Text style={styles.successTitle}>
+                Signed in: {user.fullName?.trim() || user.email}
+              </Text>
+              {user.fullName?.trim() &&
+              user.fullName.trim().toLowerCase() !== user.email.trim().toLowerCase() ? (
+                <Text style={styles.rowText}>Email: {user.email}</Text>
+              ) : null}
               <Text style={styles.rowText}>Tenant: {user.tenantName ?? 'Platform'}</Text>
-              <Text style={styles.rowText}>Roles: {user.roles.join(', ')}</Text>
+              <RoleBadgeList roles={user.roles} />
               <Text style={styles.rowText}>
                 Assigned Branches:{' '}
                 {user.assignedBranches.length > 0
                   ? user.assignedBranches.map((b) => b.name).join(', ')
                   : 'All / None'}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.secondaryButton}
+                onPress={() => router.push('/profile')}
+              >
+                <Text style={styles.secondaryButtonText}>Edit Profile</Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 style={styles.button}

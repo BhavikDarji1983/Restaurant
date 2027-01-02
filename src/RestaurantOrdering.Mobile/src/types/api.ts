@@ -60,6 +60,12 @@ export interface CurrentUserDto {
   tenantName: string | null;
   roles: string[];
   assignedBranches: AssignedBranchDto[];
+  phoneNumber?: string | null;
+}
+
+export interface UpdateProfileRequest {
+  fullName: string;
+  phoneNumber?: string | null;
 }
 
 export interface AuthResponseDto {

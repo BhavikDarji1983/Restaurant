@@ -66,6 +66,12 @@ export interface CurrentUserDto {
   tenantName: string | null;
   roles: string[];
   assignedBranches: AssignedBranchDto[];
+  phoneNumber?: string | null;
+}
+
+export interface UpdateProfileRequest {
+  fullName: string;
+  phoneNumber?: string | null;
 }
 
 export interface AuthResponseDto {
@@ -93,6 +99,20 @@ export interface StaffMemberDto {
   isActive: boolean;
   roles: string[];
   assignedBranchIds: string[];
+}
+
+export type TenantAssignableRole =
+  | 'TenantOwner'
+  | 'BranchManager'
+  | 'Staff'
+  | 'KitchenStaff';
+
+export interface CreateStaffUserRequest {
+  email: string;
+  fullName: string;
+  password: string;
+  role: TenantAssignableRole;
+  branchIds: string[];
 }
 
 export interface RestaurantDto {
@@ -170,6 +190,7 @@ export interface QrResolveResponseDto {
   brandDisplayName?: string | null;
   logoUrl?: string | null;
   primaryColorHex?: string | null;
+  qrDisplayMode?: QrDisplayMode;
 }
 
 export interface GuestSessionInfoDto {
@@ -185,6 +206,7 @@ export interface GuestSessionInfoDto {
   brandDisplayName?: string | null;
   logoUrl?: string | null;
   primaryColorHex?: string | null;
+  qrDisplayMode?: QrDisplayMode;
 }
 
 export interface MenuCategoryDto {
@@ -299,6 +321,8 @@ export interface PublicMenuResponseDto {
   brandDisplayName?: string | null;
   logoUrl?: string | null;
   primaryColorHex?: string | null;
+  qrDisplayMode?: QrDisplayMode;
+  brochure?: PublicBrochureDto | null;
 }
 
 export interface CartLineRequest {
@@ -612,4 +636,155 @@ export interface OrderRevenueReportDto {
   dailyBreakdown: DailyRevenueSummary[];
   branchBreakdown: BranchRevenueSummary[];
   topItems: TopItemMetric[];
+}
+
+export type QrDisplayMode = 'DigitalMenu' | 'Brochure';
+
+export interface MenuImportRowDto {
+  rowNumber: number;
+  categoryName: string;
+  itemName: string;
+  description: string | null;
+  price: number | null;
+  sku: string | null;
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isGlutenFree: boolean;
+  isSpicy: boolean;
+  allergenInfo: string | null;
+  isAvailable: boolean;
+  validationErrors: string[];
+  isDuplicate: boolean;
+}
+
+export interface MenuImportPreviewResponseDto {
+  fileName: string;
+  sourceType: string;
+  extractorUsed: string;
+  requiresManualReview: boolean;
+  warnings: string[];
+  rows: MenuImportRowDto[];
+}
+
+export interface ConfirmMenuImportItemRequest {
+  categoryName: string;
+  itemName: string;
+  price: number;
+  description: string | null;
+  sku: string | null;
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isGlutenFree: boolean;
+  isSpicy: boolean;
+  allergenInfo: string | null;
+  isAvailable: boolean;
+}
+
+export interface ConfirmMenuImportRequest {
+  items: ConfirmMenuImportItemRequest[];
+  duplicateStrategy: 'skip' | 'update' | 'create';
+  autoCreateCategories: boolean;
+}
+
+export interface ConfirmMenuImportResultDto {
+  categoriesCreated: number;
+  itemsCreated: number;
+  itemsUpdated: number;
+  itemsSkipped: number;
+  warnings: string[];
+}
+
+export interface BrochureSectionItemDto {
+  menuItemId: string | null;
+  name: string;
+  description: string | null;
+  price: number;
+  imageUrl: string | null;
+  isVegetarian: boolean;
+  isVegan: boolean;
+  isGlutenFree: boolean;
+  isSpicy: boolean;
+  allergenInfo: string | null;
+  isAvailable: boolean;
+}
+
+export interface BrochureSectionDto {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  menuCategoryId: string | null;
+  sortOrder: number;
+  items: BrochureSectionItemDto[];
+}
+
+export type BrochureThemeKey = 'classic' | 'bistro' | 'minimal' | 'dark';
+export type BrochureLayoutStyle = 'single-column' | 'two-column' | 'cards';
+
+export interface MenuBrochureDto {
+  restaurantId: string;
+  title: string;
+  subtitle: string | null;
+  footerText: string | null;
+  themeKey: BrochureThemeKey;
+  primaryColorHex: string | null;
+  accentColorHex: string | null;
+  layoutStyle: BrochureLayoutStyle;
+  showLogo: boolean;
+  showPrices: boolean;
+  showDescriptions: boolean;
+  showDietaryBadges: boolean;
+  showItemImages: boolean;
+  useUploadedAsset: boolean;
+  uploadedAssetUrl: string | null;
+  uploadedAssetContentType: string | null;
+  uploadedAssetFileName: string | null;
+  sections: BrochureSectionDto[];
+  isPublished: boolean;
+  publishedAtUtc: string | null;
+  qrDisplayMode: QrDisplayMode;
+  updatedAtUtc: string;
+}
+
+export interface PublicBrochureDto {
+  title: string;
+  subtitle: string | null;
+  footerText: string | null;
+  themeKey: BrochureThemeKey;
+  primaryColorHex: string | null;
+  accentColorHex: string | null;
+  layoutStyle: BrochureLayoutStyle;
+  showLogo: boolean;
+  showPrices: boolean;
+  showDescriptions: boolean;
+  showDietaryBadges: boolean;
+  showItemImages: boolean;
+  useUploadedAsset: boolean;
+  uploadedAssetUrl: string | null;
+  uploadedAssetContentType: string | null;
+  uploadedAssetFileName: string | null;
+  currencyCode: string;
+  brandDisplayName: string | null;
+  logoUrl: string | null;
+  restaurantName: string;
+  branchName: string;
+  tableNumber: string;
+  sections: BrochureSectionDto[];
+  publishedAtUtc: string | null;
+}
+
+export interface SaveMenuBrochureRequest {
+  title: string;
+  subtitle: string | null;
+  footerText: string | null;
+  themeKey: BrochureThemeKey;
+  primaryColorHex: string | null;
+  accentColorHex: string | null;
+  layoutStyle: BrochureLayoutStyle;
+  showLogo: boolean;
+  showPrices: boolean;
+  showDescriptions: boolean;
+  showDietaryBadges: boolean;
+  showItemImages: boolean;
+  useUploadedAsset: boolean;
+  sections: BrochureSectionDto[];
 }

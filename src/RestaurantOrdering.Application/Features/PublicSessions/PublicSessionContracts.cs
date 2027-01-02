@@ -15,7 +15,8 @@ public sealed record QrResolveResponseDto(
     decimal ServiceChargePercent,
     string? BrandDisplayName = null,
     string? LogoUrl = null,
-    string? PrimaryColorHex = null);
+    string? PrimaryColorHex = null,
+    string QrDisplayMode = "DigitalMenu");
 
 public sealed record GuestSessionInfoDto(
     Guid SessionId,
@@ -29,7 +30,8 @@ public sealed record GuestSessionInfoDto(
     decimal ServiceChargePercent,
     string? BrandDisplayName = null,
     string? LogoUrl = null,
-    string? PrimaryColorHex = null);
+    string? PrimaryColorHex = null,
+    string QrDisplayMode = "DigitalMenu");
 
 public sealed class ResolveQrRequestValidator : AbstractValidator<ResolveQrRequest>
 {

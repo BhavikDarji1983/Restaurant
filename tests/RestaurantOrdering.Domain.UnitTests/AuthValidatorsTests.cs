@@ -59,4 +59,15 @@ public sealed class AuthValidatorsTests
         Assert.False(branchStaffWithoutBranches.IsValid);
         Assert.True(validManager.IsValid);
     }
+
+    [Fact]
+    public void UpdateProfileRequestValidator_ValidatesFullNameAndPhone()
+    {
+        var validator = new UpdateProfileRequestValidator();
+
+        Assert.False(validator.Validate(new UpdateProfileRequest(" ")).IsValid);
+        Assert.False(validator.Validate(new UpdateProfileRequest("A")).IsValid);
+        Assert.True(validator.Validate(new UpdateProfileRequest("Bhavik Darji", "+91-9876543210")).IsValid);
+        Assert.True(validator.Validate(new UpdateProfileRequest("Bhavik Darji", null)).IsValid);
+    }
 }

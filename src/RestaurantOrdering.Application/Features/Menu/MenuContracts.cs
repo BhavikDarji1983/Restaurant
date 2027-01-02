@@ -206,7 +206,9 @@ public sealed record PublicMenuResponseDto(
     IReadOnlyList<PublicMenuCategoryDto> Categories,
     string? BrandDisplayName = null,
     string? LogoUrl = null,
-    string? PrimaryColorHex = null);
+    string? PrimaryColorHex = null,
+    string QrDisplayMode = "DigitalMenu",
+    PublicBrochureDto? Brochure = null);
 
 public interface IMenuManagementService
 {

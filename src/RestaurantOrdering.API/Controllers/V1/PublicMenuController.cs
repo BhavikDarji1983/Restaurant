@@ -12,10 +12,14 @@ namespace RestaurantOrdering.API.Controllers.V1;
 public sealed class PublicMenuController : ControllerBase
 {
     private readonly IPublicMenuService _publicMenuService;
+    private readonly IMenuBrochureService _brochureService;
 
-    public PublicMenuController(IPublicMenuService publicMenuService)
+    public PublicMenuController(
+        IPublicMenuService publicMenuService,
+        IMenuBrochureService brochureService)
     {
         _publicMenuService = publicMenuService;
+        _brochureService = brochureService;
     }
 
     [HttpGet]
@@ -42,5 +46,17 @@ public sealed class PublicMenuController : ControllerBase
             cancellationToken);
 
         return Ok(menu);
+    }
+
+    [HttpGet("brochure")]
+    [ProducesResponseType(typeof(PublicBrochureDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PublicBrochureDto>> GetPublicBrochure(CancellationToken cancellationToken)
+    {
+        var sessionToken = Request.Headers[PublicQrSessionsController.SessionHeaderName].FirstOrDefault()
+            ?? string.Empty;
+
+        var brochure = await _brochureService.GetPublicBrochureAsync(sessionToken, cancellationToken);
+        return brochure is null ? NotFound() : Ok(brochure);
     }
 }

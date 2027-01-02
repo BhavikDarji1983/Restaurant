@@ -15,6 +15,7 @@ internal sealed class RestaurantSettingsConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.CurrencyCode).IsRequired().HasMaxLength(3);
         builder.Property(x => x.TaxRatePercent).HasPrecision(5, 2);
         builder.Property(x => x.ServiceChargePercent).HasPrecision(5, 2);
+        builder.Property(x => x.QrDisplayMode).HasConversion<int>().HasDefaultValue(QrDisplayMode.DigitalMenu);
 
         builder.HasOne<Tenant>()
             .WithMany()

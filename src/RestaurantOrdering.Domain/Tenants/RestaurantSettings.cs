@@ -11,6 +11,7 @@ public sealed class RestaurantSettings : BaseEntity
     public decimal ServiceChargePercent { get; private set; }
     public bool AllowGuestCancellationBeforeConfirm { get; private set; } = true;
     public int QrSessionExpiryMinutes { get; private set; } = 180;
+    public QrDisplayMode QrDisplayMode { get; private set; } = QrDisplayMode.DigitalMenu;
 
     private RestaurantSettings()
     {
@@ -74,5 +75,15 @@ public sealed class RestaurantSettings : BaseEntity
         ServiceChargePercent = decimal.Round(serviceChargePercent, 2, MidpointRounding.AwayFromZero);
         AllowGuestCancellationBeforeConfirm = allowGuestCancellationBeforeConfirm;
         QrSessionExpiryMinutes = qrSessionExpiryMinutes;
+    }
+
+    public void SetQrDisplayMode(QrDisplayMode mode)
+    {
+        if (!Enum.IsDefined(mode))
+        {
+            throw new DomainException("invalid_qr_display_mode", "QR display mode must be DigitalMenu or Brochure.");
+        }
+
+        QrDisplayMode = mode;
     }
 }

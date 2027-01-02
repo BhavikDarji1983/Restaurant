@@ -10,6 +10,8 @@ import type {
   PagedResultDto,
 } from '../../shared/types/api';
 import { useAuth } from '../auth/AuthContext';
+import { MenuBrochureBuilder } from './MenuBrochureBuilder';
+import { MenuImportPanel } from './MenuImportPanel';
 
 export function MenuManagementPage() {
   const { restaurantId = '' } = useParams();
@@ -19,6 +21,8 @@ export function MenuManagementPage() {
 
   const canEdit =
     user?.roles.some((r) => r === 'TenantOwner' || r === 'PlatformAdmin') ?? false;
+
+  const [activeTab, setActiveTab] = useState<'catalog' | 'import' | 'brochure'>('catalog');
 
   const [categoryName, setCategoryName] = useState('');
   const [itemName, setItemName] = useState('');
@@ -236,8 +240,50 @@ export function MenuManagementPage() {
             Back to Workspace
           </Link>
         </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <button
+            type="button"
+            className="btn"
+            style={{
+              background: activeTab === 'catalog' ? 'var(--color-primary)' : '#e4e4e7',
+              color: activeTab === 'catalog' ? '#ffffff' : '#18181b',
+            }}
+            onClick={() => setActiveTab('catalog')}
+          >
+            Menu Catalog
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{
+              background: activeTab === 'import' ? 'var(--color-primary)' : '#e4e4e7',
+              color: activeTab === 'import' ? '#ffffff' : '#18181b',
+            }}
+            onClick={() => setActiveTab('import')}
+          >
+            Import Menu
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{
+              background: activeTab === 'brochure' ? 'var(--color-primary)' : '#e4e4e7',
+              color: activeTab === 'brochure' ? '#ffffff' : '#18181b',
+            }}
+            onClick={() => setActiveTab('brochure')}
+          >
+            Menu Brochure
+          </button>
+        </div>
       </div>
 
+      {activeTab === 'import' ? (
+        <MenuImportPanel tenantId={tenantId} restaurantId={restaurantId} canEdit={canEdit} />
+      ) : activeTab === 'brochure' ? (
+        <MenuBrochureBuilder tenantId={tenantId} restaurantId={restaurantId} canEdit={canEdit} />
+      ) : (
+        <>
       {actionError ? (
         <div className="card" role="alert">
           <span className="badge badge-error">Error</span>
@@ -559,6 +605,8 @@ export function MenuManagementPage() {
           </div>
         </div>
       ) : null}
+        </>
+      )}
     </section>
   );
 }

@@ -135,6 +135,34 @@ public sealed class AuthAndTenantIsolationTests : IClassFixture<ApiWebApplicatio
         Assert.NotNull(meDto);
         Assert.Equal(OwnerAEmail, meDto.Email);
 
+        // PUT /me requires bearer token and rejects invalid name
+        using var unauthUpdate = await client.PutAsJsonAsync(
+            "/api/v1/auth/me",
+            new UpdateProfileRequest("Updated Owner"));
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthUpdate.StatusCode);
+
+        using var badUpdateReq = CreateAuthorizedRequest(HttpMethod.Put, "/api/v1/auth/me", loginAuth.AccessToken);
+        badUpdateReq.Content = JsonContent.Create(new UpdateProfileRequest(" "));
+        using var badUpdateResp = await client.SendAsync(badUpdateReq);
+        Assert.Equal(HttpStatusCode.BadRequest, badUpdateResp.StatusCode);
+
+        // PUT /me updates profile and persists on subsequent GET /me
+        using var updateReq = CreateAuthorizedRequest(HttpMethod.Put, "/api/v1/auth/me", loginAuth.AccessToken);
+        updateReq.Content = JsonContent.Create(new UpdateProfileRequest("Owner A Updated", "+91-9999900000"));
+        using var updateResp = await client.SendAsync(updateReq);
+        Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
+        var updatedProfile = await updateResp.Content.ReadFromJsonAsync<CurrentUserDto>();
+        Assert.NotNull(updatedProfile);
+        Assert.Equal("Owner A Updated", updatedProfile.FullName);
+        Assert.Equal("+91-9999900000", updatedProfile.PhoneNumber);
+
+        using var meAfterReq = CreateAuthorizedRequest(HttpMethod.Get, "/api/v1/auth/me", loginAuth.AccessToken);
+        using var meAfterResp = await client.SendAsync(meAfterReq);
+        var meAfterDto = await meAfterResp.Content.ReadFromJsonAsync<CurrentUserDto>();
+        Assert.NotNull(meAfterDto);
+        Assert.Equal("Owner A Updated", meAfterDto.FullName);
+        Assert.Equal("+91-9999900000", meAfterDto.PhoneNumber);
+
         // Refresh rotates token cleanly
         using var refreshResp = await client.PostAsJsonAsync(
             "/api/v1/auth/refresh",

@@ -30,6 +30,7 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser, Applicatio
     public DbSet<MenuItemModifierGroup> MenuItemModifierGroups => Set<MenuItemModifierGroup>();
     public DbSet<MenuItemModifier> MenuItemModifiers => Set<MenuItemModifier>();
     public DbSet<MenuItemAvailability> MenuItemAvailabilities => Set<MenuItemAvailability>();
+    public DbSet<MenuBrochure> MenuBrochures => Set<MenuBrochure>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderItemModifier> OrderItemModifiers => Set<OrderItemModifier>();

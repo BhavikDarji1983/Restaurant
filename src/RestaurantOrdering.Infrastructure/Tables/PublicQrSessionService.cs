@@ -94,7 +94,8 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
                     serviceCharge,
                     resolved.Tenant.BrandDisplayName,
                     resolved.Tenant.LogoUrl,
-                    resolved.Tenant.PrimaryColorHex);
+                    resolved.Tenant.PrimaryColorHex,
+                    (resolved.Settings?.QrDisplayMode ?? RestaurantOrdering.Domain.Tenants.QrDisplayMode.DigitalMenu).ToString());
             }
         }
 
@@ -132,7 +133,8 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
             serviceCharge,
             resolved.Tenant.BrandDisplayName,
             resolved.Tenant.LogoUrl,
-            resolved.Tenant.PrimaryColorHex);
+            resolved.Tenant.PrimaryColorHex,
+            (resolved.Settings?.QrDisplayMode ?? RestaurantOrdering.Domain.Tenants.QrDisplayMode.DigitalMenu).ToString());
     }
 
     public async Task<GuestSessionInfoDto> GetCurrentSessionAsync(
@@ -156,7 +158,8 @@ public sealed class PublicQrSessionService : IPublicQrSessionService
             context.Settings?.ServiceChargePercent ?? 0m,
             context.Tenant.BrandDisplayName,
             context.Tenant.LogoUrl,
-            context.Tenant.PrimaryColorHex);
+            context.Tenant.PrimaryColorHex,
+            (context.Settings?.QrDisplayMode ?? RestaurantOrdering.Domain.Tenants.QrDisplayMode.DigitalMenu).ToString());
     }
 
     public async Task CloseSessionAsync(string rawSessionToken, CancellationToken cancellationToken)

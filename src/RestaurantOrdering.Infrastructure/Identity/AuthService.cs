@@ -227,6 +227,42 @@ public sealed class AuthService : IAuthService
         return await BuildUserProfileAsync(user, roles, cancellationToken);
     }
 
+    public async Task<CurrentUserDto> UpdateProfileAsync(
+        Guid userId,
+        UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+        if (user is null || !user.IsActive)
+        {
+            throw new UnauthorizedAccessException("User is not active.");
+        }
+
+        user.FullName = request.FullName.Trim();
+        user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
+            ? null
+            : request.PhoneNumber.Trim();
+        user.UpdatedAtUtc = _timeProvider.GetUtcNow();
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var roles = await _dbContext.UserRoles
+            .AsNoTracking()
+            .Where(ur => ur.UserId == userId)
+            .Join(
+                _dbContext.Roles.AsNoTracking(),
+                ur => ur.RoleId,
+                r => r.Id,
+                (_, r) => r.Name!)
+            .OrderBy(r => r)
+            .ToArrayAsync(cancellationToken);
+
+        _logger.LogInformation("Updated profile for user {UserId}", userId);
+        return await BuildUserProfileAsync(user, roles, cancellationToken);
+    }
+
     private async Task EnsureTenantActiveIfScopedAsync(Guid? tenantId, CancellationToken cancellationToken)
     {
         if (!tenantId.HasValue)
@@ -278,6 +314,7 @@ public sealed class AuthService : IAuthService
             user.TenantId,
             tenantName,
             roles,
-            assignedBranches);
+            assignedBranches,
+            user.PhoneNumber);
     }
 }

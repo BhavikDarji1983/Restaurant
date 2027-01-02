@@ -16,6 +16,7 @@ import type {
   QrResolveResponseDto,
   ValidatedCartResponseDto,
 } from '../../shared/types/api';
+import { BrochureView } from '../menu/BrochureView';
 import { useCart } from './CartContext';
 import { ItemCustomizationModal } from './ItemCustomizationModal';
 
@@ -388,6 +389,33 @@ export function ScanQrPage() {
             </div>
           </div>
 
+          {publicMenuQuery.data?.qrDisplayMode === 'Brochure' && publicMenuQuery.data.brochure ? (
+            <div style={{ marginBottom: 16 }}>
+              <BrochureView
+                title={publicMenuQuery.data.brochure.title}
+                subtitle={publicMenuQuery.data.brochure.subtitle}
+                footerText={publicMenuQuery.data.brochure.footerText}
+                themeKey={publicMenuQuery.data.brochure.themeKey}
+                primaryColorHex={publicMenuQuery.data.brochure.primaryColorHex}
+                accentColorHex={publicMenuQuery.data.brochure.accentColorHex}
+                layoutStyle={publicMenuQuery.data.brochure.layoutStyle}
+                showLogo={publicMenuQuery.data.brochure.showLogo}
+                showPrices={publicMenuQuery.data.brochure.showPrices}
+                showDescriptions={publicMenuQuery.data.brochure.showDescriptions}
+                showDietaryBadges={publicMenuQuery.data.brochure.showDietaryBadges}
+                showItemImages={publicMenuQuery.data.brochure.showItemImages}
+                useUploadedAsset={publicMenuQuery.data.brochure.useUploadedAsset}
+                uploadedAssetUrl={publicMenuQuery.data.brochure.uploadedAssetUrl}
+                uploadedAssetContentType={publicMenuQuery.data.brochure.uploadedAssetContentType}
+                uploadedAssetFileName={publicMenuQuery.data.brochure.uploadedAssetFileName}
+                logoUrl={publicMenuQuery.data.brochure.logoUrl}
+                currencyCode={publicMenuQuery.data.brochure.currencyCode}
+                branchLabel={`${publicMenuQuery.data.brochure.branchName} · Table ${publicMenuQuery.data.brochure.tableNumber}`}
+                sections={publicMenuQuery.data.brochure.sections}
+              />
+            </div>
+          ) : (
+          <>
           <div className="card">
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
               <input
@@ -490,6 +518,8 @@ export function ScanQrPage() {
               ))
             )}
           </div>
+          </>
+          )}
 
           <div className="card" aria-labelledby="cart-summary-heading">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

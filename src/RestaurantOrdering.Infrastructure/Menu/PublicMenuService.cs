@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrdering.Application.Features.Menu;
+using RestaurantOrdering.Domain.Tenants;
 using RestaurantOrdering.Infrastructure.Persistence;
 using RestaurantOrdering.Infrastructure.Tables;
 
@@ -9,11 +10,16 @@ public sealed class PublicMenuService : IPublicMenuService
 {
     private readonly AppDbContext _dbContext;
     private readonly IGuestSessionResolver _sessionResolver;
+    private readonly IMenuBrochureService _brochureService;
 
-    public PublicMenuService(AppDbContext dbContext, IGuestSessionResolver sessionResolver)
+    public PublicMenuService(
+        AppDbContext dbContext,
+        IGuestSessionResolver sessionResolver,
+        IMenuBrochureService brochureService)
     {
         _dbContext = dbContext;
         _sessionResolver = sessionResolver;
+        _brochureService = brochureService;
     }
 
     public async Task<PublicMenuResponseDto> GetPublicMenuAsync(
@@ -48,6 +54,13 @@ public sealed class PublicMenuService : IPublicMenuService
             .ThenBy(c => c.Name)
             .ToListAsync(cancellationToken);
 
+        var qrDisplayMode = sessionContext.Settings?.QrDisplayMode ?? QrDisplayMode.DigitalMenu;
+        PublicBrochureDto? publicBrochure = null;
+        if (qrDisplayMode == QrDisplayMode.Brochure)
+        {
+            publicBrochure = await _brochureService.GetPublicBrochureAsync(rawSessionToken, cancellationToken);
+        }
+
         var activeCategoryIds = categories.Select(c => c.Id).ToArray();
         if (activeCategoryIds.Length == 0)
         {
@@ -61,7 +74,9 @@ public sealed class PublicMenuService : IPublicMenuService
                 [],
                 sessionContext.Tenant.BrandDisplayName,
                 sessionContext.Tenant.LogoUrl,
-                sessionContext.Tenant.PrimaryColorHex);
+                sessionContext.Tenant.PrimaryColorHex,
+                qrDisplayMode.ToString(),
+                publicBrochure);
         }
 
         var itemsQuery = _dbContext.MenuItems
@@ -205,6 +220,8 @@ public sealed class PublicMenuService : IPublicMenuService
             publicCategories,
             sessionContext.Tenant.BrandDisplayName,
             sessionContext.Tenant.LogoUrl,
-            sessionContext.Tenant.PrimaryColorHex);
+            sessionContext.Tenant.PrimaryColorHex,
+            qrDisplayMode.ToString(),
+            publicBrochure);
     }
 }
